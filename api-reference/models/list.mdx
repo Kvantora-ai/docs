@@ -1,0 +1,55 @@
+---
+title: GET /v1/models — Единый каталог моделей
+description: Прочитайте каталог нейросетей Kvantora с фильтрами по операции, разработчику и формату. Ответ содержит публичные ID и доступность.
+icon: list
+canonical: https://docs.kvantora.ai/api-reference/list-models
+openapi: GET /v1/models
+---
+
+`GET https://api.kvantora.ai/v1/models`
+
+Требуемое право: models:read, inference или любое право операции. Параметр, которого нет в списке, отклоняется с 400 validation_error; organizationId, organization_id, tenantId и tenant_id принимаются, но не учитываются: организацию определяет ключ.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `page` | query · `integer` | Нет | — |
+| `page_size` | query · `integer` | Нет | — |
+| `operation` | query · `string` | Нет | Оставляет модели, у которых есть эта операция. Неизвестное значение отклоняется с 400. |
+| `q` | query · `string` | Нет | Поиск без учёта регистра по публичному ID, aliases, названию, разработчику, категориям задач, операциям, возможностям и входным/выходным модальностям. Должны найтись все слова запроса; знаки между словами не учитываются («gpt-6», «gpt 6» и «gpt6» находят одно и то же). Canonical ID и slug сопоставляются точно; описания моделей не участвуют. |
+| `category` | query · `string` | Нет | Категория задачи Kvantora. Фильтрует модели по назначению, например OCR, переводу или анализу изображений. |
+| `group` | query · `"language" / "image" / "audio" / "video" / "documents" / "web" / "three_d"` | Нет | Раздел каталога по основной задаче модели (primary_category). language — текст, рассуждения, мультимодальные, эмбеддинги, ранжирование, решения, модерация; image — генерация, редактирование и анализ изображений; audio — озвучивание, распознавание речи, аудио, музыка; video — генерация и анализ видео; documents — OCR, перевод, анализ текста; web — поиск; three_d — 3D. |
+| `sort` | query · `"newest" / "name_asc" / "context_desc" / "popularity_desc" / "relevance"` | Нет | Порядок списка. Без параметра — newest (сначала новые, предварительные версии позже), а если задан q — relevance (по близости совпадения). Остальные значения — name_asc, context_desc, popularity_desc. |
+| `enabled` | query · `boolean` | Нет | Без параметра работает как enabled=true — в списке только модели, которые можно запустить сейчас. enabled=false оставляет только остальные. |
+| `vendor` | query · `string` | Нет | Разработчик модели (как в поле developer). |
+| `modality` | query · `string` | Нет | Модальность входа или выхода, например image. |
+| `capabilities` | query · `string` | Нет | Возможности через запятую; у модели должны быть все. |
+| `lifecycle` | query · `"active" / "removed"` | Нет | active по умолчанию. Снятых моделей в /v1/models нет, поэтому removed даёт пустой список. |
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/models" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `object` | `"list"` | Да | — |
+| `data` | `array<object>` | Да | — |
+| `facets` | `object` | Нет | Счётчики по текущему каталогу без учёта фильтров запроса. Нужны для построения фильтров. |
+| `as_of` | `string` | Нет | Момент, на который собран снимок каталога. |
+| `pagination` | `object` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/list-models)
