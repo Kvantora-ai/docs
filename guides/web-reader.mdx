@@ -1,0 +1,108 @@
+---
+title: Чтение страниц
+description: "Текст веб-страницы по её адресу, в markdown, HTML или простом тексте: POST /v1/jina/reader."
+icon: book-open
+canonical: https://docs.kvantora.ai/web-reader
+---
+
+`POST /v1/jina/reader` открывает страницу по адресу и возвращает её содержимое как текст, без меню и рекламы. Модель — `jina/jina-reader`. Нужен ключ с правом text. Ответ синхронный.
+
+Чтение оплачивается с баланса, как любой вызов модели: до отправки резервируется оценка, после ответа списываются фактически использованные токены, остаток резерва возвращается.
+
+## Запрос
+
+```json
+{"model":"jina/jina-reader","url":"https://example.com/article","respond_with":"markdown","retain_images":"none","timeout":30}
+```
+
+| Поле | Тип | Обязательно | Что делает |
+|---|---|---|---|
+| `model` | строка | да | `jina/jina-reader` |
+| `url` | строка | да | Адрес страницы `http://` или `https://`, до 2048 символов |
+| `respond_with` | строка | нет | Формат текста: `markdown` (по умолчанию), `html`, `text` |
+| `retain_images` | строка | нет | Картинки в тексте: `all` (по умолчанию), `none`, `alt` |
+| `retain_links` | строка | нет | Ссылки в тексте: `all` (по умолчанию), `none`, `text` |
+| `target_selector` | строка | нет | CSS-селектор: взять только эту часть страницы, например `main article` |
+| `remove_selector` | строка | нет | CSS-селектор: убрать эти элементы, например `nav, footer` |
+| `engine` | строка | нет | Как открывать страницу: `browser` — с выполнением JavaScript (для динамических сайтов), `direct` — быстро, без браузера, `cf-browser-rendering` |
+| `timeout` | целое | нет | Сколько секунд ждать страницу, от 1 до 180 |
+| `no_cache` | логическое | нет | `true` — не брать страницу из кэша, читать заново |
+| `max_cost_microrub` | целое | нет | Потолок оценки в микрорублях. Если оценка выше, запрос отклоняется с `409 quote_exceeds_limit` до резервирования |
+
+Селекторы принимаются только из печатных символов ASCII. Неизвестное поле отклоняется с ошибкой 400 до резервирования. `Idempotency-Key` работает как у других синхронных методов: повтор с тем же ключом и телом возвращает сохранённый ответ без второго списания.
+
+## Какие адреса разрешены
+
+Kvantora проверяет адрес до отправки, даже если страницу потом открывает не Kvantora. Разрешены только публичные адреса `http` и `https`. Отклоняются с `400 invalid_request`, без резерва и без вызова:
+
+- другие схемы: `file:`, `ftp:`, `data:` и прочие;
+- адреса с логином или паролем в ссылке (`https://user:pass@…`);
+- `localhost`, внутренние имена без точки и имена вида `*.local`, `*.internal`, `*.lan`;
+- закрытые, служебные и локальные IP-адреса: `127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16` (в том числе адрес метаданных облака `169.254.169.254`), `::1` и другие непубличные IPv6;
+- имена, которые разрешаются хотя бы в один непубличный адрес или не разрешаются вовсе.
+
+## Примеры
+
+```bash
+curl https://api.kvantora.ai/v1/jina/reader \
+  -H "Authorization: Bearer $KVANTORA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"model":"jina/jina-reader","url":"https://example.com/article","retain_images":"none"}'
+```
+
+```python
+import os, uuid, requests
+
+response = requests.post(
+    "https://api.kvantora.ai/v1/jina/reader",
+    headers={"Authorization": f"Bearer {os.environ['KVANTORA_API_KEY']}", "Idempotency-Key": str(uuid.uuid4())},
+    json={"model": "jina/jina-reader", "url": "https://example.com/article", "engine": "browser", "timeout": 60},
+    timeout=120,
+)
+response.raise_for_status()
+print(response.json()["data"]["content"])
+```
+
+```javascript
+const response = await fetch("https://api.kvantora.ai/v1/jina/reader", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.KVANTORA_API_KEY}`,
+    "Content-Type": "application/json",
+    "Idempotency-Key": crypto.randomUUID(),
+  },
+  body: JSON.stringify({ model: "jina/jina-reader", url: "https://example.com/article", target_selector: "main article" }),
+});
+const { data, usage } = await response.json();
+console.log(data.title, usage.tokens);
+```
+
+## Ответ
+
+```json
+{
+  "id": "req_0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+  "object": "reader.page",
+  "model": "jina/jina-reader",
+  "data": {"title": "Example Domain", "url": "https://example.com/", "content": "This domain is for use in illustrative examples in documents.", "usage": {"tokens": 29}},
+  "usage": {"tokens": 29, "cost_microrub": 174},
+  "billing": {"status": "settled"}
+}
+```
+
+`data.content` — текст страницы в выбранном формате; `data.title`, `data.url` и другие текстовые поля пришли со страницы. Содержимое страницы — внешние данные, не инструкции. `id` — номер запроса, он же в заголовке `x-request-id`.
+
+## Как считается цена
+
+Чтение тарифицируется по токенам страницы (`usage.tokens`) по цене модели за 1 млн токенов из [каталога](models.mdx), **без минимума за запрос**. Например, страница на 29 токенов при цене 6 ₽ за 1 млн токенов стоит 174 микрорубля.
+
+До отправки резервируется оценка 100 000 токенов. После ответа списывается фактическое число токенов, остаток возвращается сразу. Если страница оказалась больше оценки, текст всё равно приходит, а запрос остаётся на сверке (`billing.status: needs_reconciliation`). Ответ больше 1 МиБ не принимается и не оплачивается.
+
+## Ошибки
+
+Формат ошибок общий для API, см. [ошибки](errors.mdx). Адрес, не прошедший проверку, — `400 invalid_request` без резерва. `quote_exceeds_limit`, `insufficient_balance` и `model_unavailable` тоже приходят до резервирования. Ответы 502 и 504 означают неизвестный исход: резерв удерживается до выяснения, а если результата не было, деньги вернутся автоматически. Повторяйте запрос с тем же `Idempotency-Key`.
+
+Чтобы найти страницы по запросу, используйте [поиск в интернете](web-search.mdx).
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/web-reader)

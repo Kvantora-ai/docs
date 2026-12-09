@@ -1,0 +1,38 @@
+---
+title: Аутентификация
+description: Bearer API-ключ и права операций.
+icon: book-open
+canonical: https://docs.kvantora.ai/authentication
+---
+
+Передавайте `Authorization: Bearer $KVANTORA_API_KEY` через HTTPS. Для совместимого клиента Anthropic на `/v1/messages` принимается также `x-api-key`; поддерживаемый `anthropic-version`: `2023-06-01`.
+
+Организация и проект определяются по проверенному ключу. Поля tenant_id, organizationId или projectId в теле не переключают владельца запроса. Файлы принадлежат пользователю, создавшему ключ, в выбранной организации; задания также ограничены проектом ключа.
+
+Один ключ может разрешать несколько операций. Право `inference` включает все реализованные операции моделей. Отдельные права позволяют ограничить ключ: `text`, `images`, `video`, `audio`, `three_d`, `embeddings`.
+
+| Операция | Адрес | Право |
+|---|---|---|
+| Чат и его оценка, Responses, Messages, ранжирование | `/v1/chat/completions`, `/v1/chat/quote`, `/v1/responses`, `/v1/messages`, `/v1/rerank` | `text` |
+| OCR, перевод, анализ текста, модерация, поиск | `/v1/ocr`, `/v1/translations`, `/v1/text/analysis`, `/v1/moderations`, `/v1/search` | `text` |
+| Агенты | `/v1/agents`, `/v1/agent-runs` | `text` |
+| Векторизация | `/v1/embeddings` | `embeddings` |
+| Изображения: создание, редактирование, анализ | `/v1/images/generations`, `/v1/images/edits`, `/v1/images/analysis` | `images` |
+| Видео: создание и анализ | `/v1/videos`, `/v1/videos/analysis` | `video` |
+| 3D | `/v1/3d/generations` | `three_d` |
+| Звук: речь, распознавание, генерация, музыка, обработка, анализ, голоса, тексты песен | `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/audio/generations`, `/v1/audio/music`, `/v1/audio/processing`, `/v1/audio/analysis`, `/v1/audio/voices`, `/v1/audio/lyrics` | `audio` |
+| Оценка медиа | `/v1/quotes` | право операции из поля `operation` |
+| Список моделей | `GET /v1/models` | `models:read`, `inference` или любое право операции |
+| Баланс и использование | `GET /v1/balance`, `GET /v1/usage` | `balance:read`, `usage:read` |
+| Задания: список, статус, отмена | `GET /v1/jobs`, `GET /v1/jobs/ID`, `POST /v1/jobs/ID/cancel` | `jobs:read` |
+| Файлы: чтение / загрузка и удаление | `/v1/files` | `files:read` / `files:write` |
+
+Права чтения: `models:read`, `balance:read`, `usage:read`, `files:read`, `jobs:read`. Для загрузки и удаления нужен `files:write`. Для MCP см. [подключение MCP](mcp.mdx).
+
+## Если доступ отклонён
+
+При `unauthorized` проверьте наличие и срок действия ключа. При `insufficient_scope` проверьте конкретное право операции; переименование модели не исправляет недостаток прав. Не выводите заголовок Authorization в журнал при диагностике.
+
+Отозванный ключ не принимает новые запросы. Уже принятое задание продолжает обработку и сверку; отзыв ключа не означает отмену списания.
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/authentication)

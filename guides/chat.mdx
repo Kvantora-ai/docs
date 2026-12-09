@@ -1,0 +1,83 @@
+---
+title: Текст, функции и JSON
+description: Поддерживаемый chat completions и клиент OpenAI.
+icon: book-open
+canonical: https://docs.kvantora.ai/chat
+---
+
+В `POST /v1/chat/completions` передайте model, messages и при необходимости max_tokens, temperature (0–2), stream. max_tokens — от 1 до предела вывода модели (`max_output` в каталоге; 32 768, если предел не опубликован). Без max_tokens действует 2048, и резерв считается от 2048. Значение больше предела модели отклоняется до резерва с 400 `validation_error`.
+
+Принимаются и передаются модели обычные поля OpenAI: top_p, stop, seed, presence_penalty, frequency_penalty, logprobs, top_logprobs, parallel_tool_calls. Поля user, metadata, store, service_tier, logit_bias и n=1 принимаются, но модели не передаются и на цену не влияют. Kvantora возвращает один вариант ответа, поэтому n больше 1 — 400 `unsupported_parameter`. Незнакомое поле — 400 `validation_error`, текст называет поле. Полный список и отличия от OpenAI — в [матрице совместимости](compatibility.mdx). Доступные параметры также зависят от подтверждённых возможностей модели.
+
+Содержимое сообщений `system`, `assistant` и `tool` — строка или массив текстовых частей `[{"type":"text","text":"..."}]`. Части склеиваются в одну строку: резерв и запрос к модели такие же, как у той же строки. Поле `cache_control` в части принимается и модели не передаётся. Роль `developer` принимается как `system`.
+
+```javascript
+import OpenAI from 'openai';
+const client = new OpenAI({apiKey: process.env.KVANTORA_API_KEY,
+  baseURL: process.env.KVANTORA_BASE_URL + '/v1', maxRetries: 0});
+const answer = await client.chat.completions.create({
+  model: 'PUBLIC_API_ID',
+  messages: [{role: 'user', content: 'Ответь кратко'}], max_tokens: 256
+}, {headers: {'Idempotency-Key': process.env.REQUEST_ID}});
+if (answer.object === 'chat.completion') {
+  console.log(answer.choices[0]?.message.content);
+} else {
+  console.log('Обработка ещё не завершена:', answer);
+}
+```
+
+Function tools описываются через type=function и function.name/description/parameters. До 128 функций, уникальные имена из букв ASCII, цифр, дефиса и подчёркивания, длина 1–64. tool_choice: auto, none, required или имя объявленной функции. Вызываемый инструмент выполняет ваше приложение; Kvantora не запускает произвольный код функции.
+
+Parameters: JSON Schema без внешних ссылок с корнем object, как её пишут Pydantic (`model_json_schema()`) и Zod (`z.toJSONSchema()`). Допустимы type (одно значение или список, например `["string","null"]`), description и title, properties (до 200 в объекте), required, additionalProperties (boolean или схема), items, enum, const, default, format, pattern, minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength, minItems, maxItems, uniqueItems, nullable, anyOf, oneOf, allOf. В корне допустимы `$defs` и `$schema`; `$ref` — только вида `#/$defs/<имя>` на объявленное определение. Глубина до 10, все схемы запроса вместе — до 256 КиБ. Внешние ссылки и другие ключи отклоняются до резерва. Поле `strict` у функции передаётся модели. Ответ инструмента передавайте сообщением role=tool с tool_call_id. content=null у assistant допустим только с tool_calls.
+
+Для JSON-объекта используйте `response_format={"type":"json_object"}`. Успешный результат проверяется как JSON-объект. При ошибке после отправки исход уточняется; отсутствие валидного JSON само по себе не означает освобождение резерва.
+
+Для ответа по схеме используйте `response_format={"type":"json_schema","json_schema":{"name":"...","schema":{...},"strict":true}}`. Схема проверяется по тем же правилам, что и parameters функции, и передаётся модели без изменений. Если модель не поддерживает структурированный вывод, запрос отклоняется до резерва с 400 `unsupported_parameter`.
+
+## Изображения на входе
+
+`POST /v1/chat/completions` принимает изображения во входных сообщениях пользователя (vision). Сообщение `role=user` может быть массивом частей `{"type":"text","text":"..."}` и `{"type":"image_url","image_url":{"url":"..."}}`; `detail` необязателен: `auto`, `low` или `high`.
+
+В `url` подходят две формы:
+
+- data-URL, как в OpenAI: `data:image/png;base64,...`, `data:image/jpeg;base64,...` или `data:image/webp;base64,...`. Kvantora сохраняет такое изображение приватным файлом владельца ключа тем же путём, что и [обычную загрузку](files.mdx): тип по содержимому, квота, антивирус, срок хранения 7 дней. В сохранённом запросе остаётся только ссылка `kvantora-file:<id>`, байты уходят модели лишь при отправке. Повтор с тем же `Idempotency-Key` и тем же изображением возвращает сохранённый ответ и второй файл не создаёт.
+- ссылка `kvantora-file:<id>` на ваш готовый файл: загрузите его по [инструкции](files.mdx) (`POST /v1/files`, `PUT` байтов, `POST /v1/files/ID/complete`), дождитесь `status=ready` и передайте `id`.
+
+Подойдёт PNG, JPEG или WebP до 10 МиБ после декодирования. Тип проверяется по содержимому, а не по тому, что написано в адресе. Всё тело HTTP-запроса вместе с base64 не больше 10 МиБ (base64 на треть длиннее байтов), поэтому крупные или повторяющиеся в диалоге картинки удобнее загрузить один раз и передавать ссылкой. Ссылки `https://` на внешние адреса не принимаются: запрос отклоняется до резерва денег с 400 `invalid_input_file`.
+
+```javascript
+import {readFileSync} from 'node:fs';
+const image = readFileSync('photo.png').toString('base64');
+const answer = await client.chat.completions.create({
+  model: 'PUBLIC_API_ID', // у модели chat_features.image_input = true
+  messages: [{role: 'user', content: [
+    {type: 'text', text: 'Что изображено на картинке?'},
+    {type: 'image_url', image_url: {url: `data:image/png;base64,${image}`, detail: 'auto'}}
+    // или: {type: 'image_url', image_url: {url: `kvantora-file:${process.env.FILE_ID}`}}
+  ]}], max_tokens: 256
+}, {headers: {'Idempotency-Key': process.env.REQUEST_ID}});
+```
+
+Лимиты: в одном сообщении до 9 частей (текст и изображения вместе), во всём запросе не более 32 изображений. Изображения принимает только `chat/completions`; `POST /v1/responses` и `POST /v1/messages` работают с текстом.
+
+Модель должна принимать изображения: смотрите `chat_features.image_input` в [каталоге](models.mdx). Конкретный список меняется вместе с каталогом, поэтому проверяйте поле перед отправкой; иначе ответ 400 `unsupported_parameter`.
+
+Изображения проверяются до резерва денег: неподходящий тип, размер или повреждённый base64 — 400 `invalid_input_file`, содержимое не того типа, что указан в data-URL, — 400 `file_type_mismatch`, хранилище не подключено — 503 `storage_not_configured`, нет места в хранилище — 409 `storage_quota_exceeded`, чужой или отсутствующий файл — 404 `file_not_found`, ещё не прошедший проверку — 409 `file_not_ready`, с истёкшим сроком хранения — 410 `file_expired`. Изображение отправляется модели заново в каждом запросе диалога. Для резерва оно учитывается как 6 000 входных токенов, а списываются фактические токены. Цену до запуска называет `POST /v1/chat/quote` с тем же телом.
+
+## Рассуждения
+
+`reasoning_effort` принимает `none`, `minimal`, `low`, `medium`, `high`, `xhigh` или `max`. Если у модели есть список `chat_features.reasoning_efforts` (уровни от низкого к высокому, объединение по всем рабочим маршрутам модели), допустимы только его значения. Если модель рассуждает (`capabilities.reasoning`), но уровней не публикует, принимается любой уровень, обычно `medium`. Модель без рассуждения принимает только `none`. Недопустимое значение отклоняется до резерва с 400 `unsupported_parameter`. У большинства моделей рассуждение входит в `max_tokens`, поэтому уровень не повышает резерв и оценку. У моделей, чьё скрытое рассуждение оплачивается сверх `max_tokens`, резерв и оценка зависят от уровня (`medium` — база). Если модель только включает или выключает рассуждение без уровней (как Qwen и Kimi), уровень может снизить резерв, но не поднимает его выше базы. Там, где модель принимает предел рассуждения, Kvantora передаёт ей предел выбранного уровня, и рассуждение не выходит за резерв. Списание остаётся по факту и не больше резерва.
+
+## Поток
+
+С `stream: true` ответ приходит фрагментами `chat.completion.chunk`. Статус 200 и заголовки потока уходят, когда модель приняла запрос. Если модель отказала раньше, вы получите обычный ответ с настоящим статусом и телом ошибки, как без потока, и клиент OpenAI повторит запрос сам. Если поток оборвался после начала, ошибка придёт последним фрагментом.
+
+Пока модель думает, раз в 15 секунд приходит служебная строка `: keep-alive`. Если модель отдаёт рассуждения, они идут отдельным полем `choices[0].delta.reasoning` (строка, как у OpenRouter), а текст ответа остаётся в `choices[0].delta.content`. Рассуждения не сохраняются: повтор с тем же `Idempotency-Key` вернёт ответ без них. На цену они не влияют, токены рассуждений уже входят в `usage.completion_tokens`. Без потока рассуждения приходят полем `choices[0].message.reasoning`, если модель их отдала; повтор по ключу их тоже не содержит.
+
+## Оценка и предел цены
+
+`POST /v1/chat/quote` принимает то же тело, что и `/v1/chat/completions`, и возвращает оценку резерва без вызова модели и списания; см. [оплату](billing.mdx). Поле `max_cost_microrub` ограничивает допустимую оценку: если она выше, запрос отклоняется с 409 `quote_exceeds_limit` до резервирования.
+
+В примере `PUBLIC_API_ID` — место для `public_api_id` из каталога, а не имя существующей модели. Выбирайте модель с доступной операцией.
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/chat)

@@ -1,0 +1,62 @@
+---
+title: Матрица совместимости
+description: Поддерживаемые параметры, форматы и границы совместимости API.
+icon: book-open
+canonical: https://docs.kvantora.ai/compatibility
+---
+
+| Операция | Endpoint | Клиент / формат | Ограничения |
+|---|---|---|---|
+| Chat | POST /v1/chat/completions | OpenAI JS SDK 7.13.0 | Текст, изображения на входе (`image_url` с data-URL `data:image/png|jpeg|webp;base64,...` или ссылкой `kvantora-file:<id>` на свой файл; PNG, JPEG или WebP до 10 МиБ), function tools со схемами Pydantic и Zod, text, json_object и json_schema, `reasoning_effort`; SSE при доступной потоковой операции. Поля запроса OpenAI — в таблице ниже. `reasoning.max_tokens` только уменьшает серверный предел рассуждений. Ожидание ответа модели: 15 с + 20 мс на каждый токен `max_tokens`, не меньше 30 с (у моделей с рассуждением не меньше 120 с) и не больше 600 с; в потоке пауза между фрагментами — до 30 с (120 с у моделей с рассуждением) |
+| Оценка чата | POST /v1/chat/quote | JSON Kvantora | Тело как у chat/completions; оценка резерва без вызова модели и списания |
+| Responses | POST /v1/responses | OpenAI JS SDK 7.13.0 | Stateless, только текст, stream=false, store=false |
+| Messages | POST /v1/messages | Anthropic JS SDK 0.124.0 | Stateless, только текст, обязательный max_tokens, stream=false |
+| Embeddings | POST /v1/embeddings | OpenAI JS SDK 7.13.0 | 1–16 строк до 8192 символов каждая, весь запрос — не больше 4 194 304 байт (4 МиБ); dimensions 1–4096; float/base64 |
+| Ранжирование | POST /v1/rerank | JSON Kvantora | query до 16 КиБ, 1–1000 документов до 64 КиБ каждый, весь запрос — не больше 4 194 304 байт (4 МиБ); top_n, return_documents; синхронный ответ |
+| Изображения | POST /v1/images/generations | JSON Kvantora | n от 1 до 16, если модель это поддерживает; настройки модели в `settings`; асинхронный JSON, файлы результата в `output.files` |
+| Редактирование | POST /v1/images/edits | JSON Kvantora | Свой проверенный image file_id; JSON, без multipart |
+| Видео | POST /v1/videos | JSON Kvantora | Асинхронное задание |
+| Озвучивание | POST /v1/audio/speech | JSON Kvantora | Поле input, асинхронное задание |
+| Транскрипция | POST /v1/audio/transcriptions | JSON Kvantora | Свой audio file_id; результат TXT |
+| MCP | POST /mcp | Официальный SDK 1.30.0 | Stateless Streamable HTTP, tools/list и tools/call |
+
+Тело текстового запроса (chat, responses, messages, embeddings, rerank) после приведения к каноническому виду — не больше 4 194 304 байт (4 МиБ: около миллиона токенов английского текста или 500–700 тысяч русского), всё HTTP-тело — не больше 10 МиБ. Больший запрос отклоняется до резерва денег с 413 `request_payload_too_large`. Тело хранится, чтобы повтор с тем же `Idempotency-Key` вернул сохранённый ответ, и удаляется по сроку хранения. Встроенное изображение `data:` в канонический предел не входит: оно сохраняется файлом, а в запросе остаётся ссылка `kvantora-file:<id>`.
+
+Responses не принимает previous_response_id, hosted tools, input_image, stateful storage или поток. Messages не принимает изображения, tool_use, cache_control или поток. Chat принимает изображения на входе как `image_url` с data-URL (`data:image/png|jpeg|webp;base64,...`, сохраняется приватным файлом владельца ключа) или со ссылкой `kvantora-file:<id>` на свой готовый файл; внешние https-URL отклоняются. Chat не принимает hosted tools, `n` больше 1 и неизвестные поля. Лимиты изображений в chat: до 9 частей в сообщении, до 32 изображений в запросе, файл до 10 МиБ; модель должна иметь `chat_features.image_input`. Формат, пример и ошибки: [изображения на входе](chat.mdx), загрузка файла: [приватные файлы](files.mdx).
+
+## Поля запроса Chat
+
+Правила одинаковы для `POST /v1/chat/completions`, `POST /v1/chat/quote` и Нейростудии. Все отказы приходят до резерва денег.
+
+| Что происходит | Поля |
+|---|---|
+| Принимаются и передаются модели | `model`, `messages`, `max_tokens`, `temperature`, `top_p`, `stop` (строка или до 4 строк), `seed`, `presence_penalty` и `frequency_penalty` (от −2 до 2), `logprobs`, `top_logprobs` (0–20), `stream`, `tools` (с `strict` у функции), `tool_choice`, `parallel_tool_calls`, `response_format`, `reasoning_effort` |
+| Принимаются как синоним | `max_completion_tokens` (= `max_tokens`, разные значения вместе — 400 `invalid_request`), роль `developer` (= `system`), массив текстовых частей `[{"type":"text","text":"..."}]` у ролей `system`, `assistant` и `tool` (склеивается в одну строку) |
+| Принимаются и не передаются модели | `user`, `metadata`, `store`, `service_tier`, `logit_bias`, `n: 1`, `stream_options`, `cache_control` в текстовой части. На цену они не влияют |
+| Отклоняются с 400 | `n` больше 1 (`unsupported_parameter`); `json_schema` у модели без структурированного вывода (`unsupported_parameter`); `max_tokens` больше предела вывода модели (`validation_error`); незнакомое поле (`validation_error`, текст называет поле) |
+
+`null` в необязательных полях OpenAI из этой таблицы равен отсутствию поля.
+
+`max_tokens` — до предела вывода модели (`max_output` в каталоге; 32 768, если предел не опубликован). Без поля действует 2048, и резерв считается от 2048, а не от предела модели, как у OpenAI.
+
+Схема функции и схема `json_schema` принимаются в том виде, как их пишут Pydantic и Zod: `title`, `default`, `format`, числовые и строковые границы, `pattern`, `const`, `nullable`, `anyOf`, `oneOf`, `allOf`, `type` списком, а в корне `$defs` и `$schema`. `$ref` допускается только вида `#/$defs/<имя>` на объявленное определение. Отклоняются внешние ссылки, глубина больше 10, больше 200 свойств в объекте и больше 256 КиБ всех схем запроса вместе.
+
+Повтор с тем же `Idempotency-Key`: принятые поля входят в отпечаток запроса, поэтому другое значение `stop` или `seed` с тем же ключом — 409 `idempotency_conflict`. Поля, которые не передаются модели, в отпечаток не входят: тот же запрос с другим `user` вернёт сохранённый ответ.
+
+Отличия от OpenAI:
+
+- Один вариант ответа на запрос: `n` больше 1 не поддерживается.
+- `logit_bias` модели не передаётся и на ответ не влияет.
+- `logprobs` и `top_logprobs` модель получает, но ответ Kvantora пока не содержит вероятностей токенов.
+- Модели рассуждения OpenAI не принимают параметры выборки. Модели o1, o3 и o4 не получают `temperature`, `top_p`, штрафы, `stop`, `logprobs` и `top_logprobs`; GPT-5 и новее с выбранным `reasoning_effort` не получают `temperature`, `top_p`, `logprobs` и `top_logprobs`.
+- Модели, которые поставщик обслуживает только через Responses API, получают из этих полей `temperature`, `top_p`, функции и `response_format`. `stop`, `seed`, штрафы, `logprobs`, `parallel_tool_calls` и `strict` функции им не передаются.
+- В потоке рассуждения модели приходят полем `choices[0].delta.reasoning`, как у OpenRouter (у OpenAI такого поля нет). Они не сохраняются: повтор по `Idempotency-Key` возвращает ответ без них. Без потока они приходят полем `choices[0].message.reasoning`, тоже только в первом ответе.
+- Отказ модели до начала потока приходит обычным HTTP-ответом со статусом ошибки, а не событием внутри потока со статусом 200.
+
+Медиа выполняются только с опубликованным тарифом. Единица тарифа зависит от модели: запрос, изображение, страница, символы, секунды или токены, а цена может зависеть от настроек (разрешения, длительности). Итог до запуска называет `POST /v1/quotes` для выбранных параметров; если цену рассчитать нельзя, операция недоступна. Подробно — в [оплате](billing.mdx).
+
+Генерация изображений, видео и озвучивание требуют доступной операции у выбранной модели. Транскрипции и редактированию изображений нужен собственный проверенный `file_id`. Транскрипция включена у части моделей каталога, редактирование изображений сейчас не включено ни у одной; если операция у модели выключена, запрос отклоняется до отправки. После отправки с неизвестным исходом не переключайте модель и не создавайте новый запрос автоматически.
+
+Vision, OCR, rerank и music могут встречаться в описаниях моделей. Для запуска через Kvantora ориентируйтесь на доступные операции в `availability.operations`, а для изображений в chat ещё и на `chat_features.image_input`, а не только на описание модели.
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/compatibility)

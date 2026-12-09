@@ -1,0 +1,18 @@
+---
+title: Responses
+description: Stateless текст через совместимый Responses endpoint.
+icon: book-open
+canonical: https://docs.kvantora.ai/responses
+---
+
+`POST /v1/responses` принимает model, input (строка или массив текстовых сообщений), instructions, max_output_tokens, temperature, stream=false, store=false. Developer-сообщение преобразуется в system.
+
+```json
+{"model":"PUBLIC_API_ID","input":"Объясни термин API","max_output_tokens":256,"store":false,"stream":false}
+```
+
+Ответ содержит object=response, output с output_text, usage и billing. При ограничении длины status=incomplete и incomplete_details.reason=max_output_tokens. Для продолжения передайте контекст явно в новом запросе; серверная сессия Responses не создаётся.
+
+В примере `PUBLIC_API_ID` — место для `public_api_id` из каталога, а не имя существующей модели. Выбирайте модель с доступной операцией.
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/responses)
