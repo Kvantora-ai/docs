@@ -1,0 +1,47 @@
+---
+title: GET /v1/usage — Подтверждённые расходы проекта
+description: "Подтверждённые расходы проекта. Требуемое право: usage:read"
+icon: wallet
+canonical: https://docs.kvantora.ai/api-reference/get-usage
+openapi: GET /v1/usage
+---
+
+`GET https://api.kvantora.ai/v1/usage`
+
+Требуемое право: usage:read
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `days` | query · `integer` | Нет | — |
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/usage" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `days` | `integer` | Да | — |
+| `requests` | `integer` | Да | — |
+| `spent` | `integer` | Да | — |
+| `currency` | `"RUB"` | Да | — |
+| `unit` | `"microrub"` | Да | — |
+| `billing_timezone` | `string` | Да | — |
+| `as_of` | `string` | Да | — |
+| `period` | `object` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/get-usage)

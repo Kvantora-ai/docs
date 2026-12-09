@@ -1,0 +1,37 @@
+---
+title: GET /v1/balance — Доступный и зарезервированный баланс
+description: "Доступный и зарезервированный баланс. Требуемое право: balance:read"
+icon: wallet
+canonical: https://docs.kvantora.ai/api-reference/get-balance
+openapi: GET /v1/balance
+---
+
+`GET https://api.kvantora.ai/v1/balance`
+
+Требуемое право: balance:read
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/balance" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `currency` | `"RUB"` | Да | — |
+| `unit` | `"microrub"` | Да | — |
+| `availableMicrorub` | `integer` | Да | — |
+| `reservedMicrorub` | `integer` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/get-balance)
