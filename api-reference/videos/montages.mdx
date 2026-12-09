@@ -1,0 +1,89 @@
+---
+title: POST /v1/videos/montages — Собрать ролик
+description: "Собрать ролик. Требуемое право: video или files:write."
+icon: video
+canonical: https://docs.kvantora.ai/api-reference/video-montage
+openapi: POST /v1/videos/montages
+---
+
+`POST https://api.kvantora.ai/v1/videos/montages`
+
+Требуемое право: video или files:write. Бесплатно: стоимость 0, без резерва и списания. Склеивает сцены из хранилища владельца ключа в один MP4 в порядке scene_file_ids. Одинаковые по кодеку H.264/HEVC, размеру и частоте кадров сцены склеиваются без перекодирования, остальные перекодируются в кадр первой сцены. Озвучка заменяет звук сцен и обрезается по длине ролика; субтитры SRT добавляются отдельной дорожкой. Задание идёт в общую очередь FFmpeg (POST /v1/videos/ffmpeg) с её пределами: до 20 сцен, вместе со звуком до 1 ГиБ, ролик до 30 минут, готовый файл до 1 ГиБ, не больше 5 незавершённых заданий на организацию; результат хранится 7 дней. Чужой или отсутствующий файл — 404 до создания задания. Результат читается через GET /v1/jobs/{id}: output.file_id и output.files[].durationSeconds.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header · `string` | Да | Один стабильный ключ на логический запрос. Повтор с тем же телом возвращает то же задание; другое тело с тем же ключом — 409. |
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `scene_file_ids` | `array<string>` | Да | Номера видеофайлов (MP4 или WebM) хранилища владельца ключа в порядке показа. |
+| `voice_file_id` | `string` | Нет | Аудиофайл озвучки из того же хранилища. |
+| `subtitles_srt` | `string` | Нет | Текст SRT с таймкодами, до 64 КиБ в UTF-8. Добавляется отдельной дорожкой mov_text. |
+| `title` | `string` | Нет | Имя готового файла. |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/videos/montages" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Idempotency-Key: $REQUEST_ID" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "scene_file_ids": [
+    "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+  ],
+  "title": "Выпуск 1"
+}'
+```
+
+## Ответы
+
+- 200: Повтор уже завершённого задания
+- 202: Задание принято в очередь
+- default: Ошибка проверки, прав или лимита: montage_too_many_scenes, montage_invalid_scene, montage_invalid_voice, montage_invalid_subtitles, montage_input_too_large (413), montage_queue_full (429), file_not_found (404), idempotency_conflict (409).
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `object` | `"generation.job"` | Да | — |
+| `model` | `string / null` | Да | null у монтажа (video_montage), который выполняет сама Kvantora без модели. |
+| `operation` | `string / "video_montage"` | Да | — |
+| `status` | `"queued" / "running" / "storing" / "succeeded" / "cancelled" / "failed" / "unknown"` | Да | — |
+| `mock` | `boolean` | Да | — |
+| `created_at` | `string` | Да | — |
+| `updated_at` | `string` | Да | — |
+| `output` | `object / null` | Да | — |
+| `error` | `object / null` | Да | — |
+| `recovery` | `object / null` | Нет | Есть, пока платформа восстанавливает результат, который уже вернула модель, но который ещё не дошёл до вас. Платная генерация повторно не отправляется. Если к deadline_at результат не получен, деньги возвращаются автоматически, а задание получает status failed и error.code result_not_delivered. |
+| `billing` | `object` | Да | — |
+
+### HTTP 202 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `object` | `"generation.job"` | Да | — |
+| `model` | `string / null` | Да | null у монтажа (video_montage), который выполняет сама Kvantora без модели. |
+| `operation` | `string / "video_montage"` | Да | — |
+| `status` | `"queued" / "running" / "storing" / "succeeded" / "cancelled" / "failed" / "unknown"` | Да | — |
+| `mock` | `boolean` | Да | — |
+| `created_at` | `string` | Да | — |
+| `updated_at` | `string` | Да | — |
+| `output` | `object / null` | Да | — |
+| `error` | `object / null` | Да | — |
+| `recovery` | `object / null` | Нет | Есть, пока платформа восстанавливает результат, который уже вернула модель, но который ещё не дошёл до вас. Платная генерация повторно не отправляется. Если к deadline_at результат не получен, деньги возвращаются автоматически, а задание получает status failed и error.code result_not_delivered. |
+| `billing` | `object` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/video-montage)

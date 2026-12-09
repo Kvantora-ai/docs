@@ -1,0 +1,104 @@
+---
+title: POST /v1/videos/ffmpeg — Обработать видео или аудио (FFmpeg)
+description: "Обработать видео или аудио (FFmpeg). Требуемое право: files:write (для media_probe — files:read)."
+icon: video
+canonical: https://docs.kvantora.ai/api-reference/ffmpeg-process
+openapi: POST /v1/videos/ffmpeg
+---
+
+`POST https://api.kvantora.ai/v1/videos/ffmpeg`
+
+Требуемое право: files:write (для media_probe — files:read). Бесплатно: стоимость 0, без резерва и списания. Обрабатывает файлы из хранилища владельца ключа на отдельных узлах рендера: анализ (media_probe), склейка (video_concat), обрезка (video_trim), наложение озвучки и музыки (video_audio_mix), извлечение аудио (extract_audio), конвертация с пресетами reels_1080x1920, hd_720p, fullhd_1080p, telegram_48mb, webm, audio_mp3 (media_convert) и вшитые субтитры SRT (burn_subtitles). Пределы: исходные файлы вместе до 1 ГиБ, результат до 1 ГиБ (telegram_48mb — до 48 МиБ), до 30 минут, не больше 5 незавершённых заданий на организацию и 100 тяжёлых в сутки. Место под результат проверяется до постановки в очередь. Результат хранится 7 дней (навсегда — POST /v1/files/{id}/keep) и читается через GET /v1/jobs/{id}: output.file_id, output.files[], для media_probe — output.probe. Чужой или отсутствующий файл — 404 до создания задания.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header · `string` | Да | Один стабильный ключ на логический запрос. Повтор с тем же телом возвращает то же задание; другое тело с тем же ключом — 409. |
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `operation` | `"media_probe" / "video_concat" / "video_trim" / "video_audio_mix" / "extract_audio" / "media_convert" / "burn_subtitles"` | Да | — |
+| `file_id` | `string` | Нет | media_probe, video_trim, extract_audio, media_convert, burn_subtitles |
+| `file_ids` | `array<string>` | Нет | video_concat: ролики по порядку |
+| `start_seconds` | `number` | Нет | video_trim, по умолчанию 0 |
+| `duration_seconds` | `number` | Нет | video_trim: длительность или end_seconds, не оба |
+| `end_seconds` | `number` | Нет | — |
+| `precise` | `boolean` | Нет | video_trim: true — точно до кадра с перекодированием; false — без перекодирования |
+| `video_file_id` | `string` | Нет | video_audio_mix |
+| `voice_file_id` | `string` | Нет | video_audio_mix: озвучка (нужна она или музыка) |
+| `music_file_id` | `string` | Нет | video_audio_mix: музыка повторяется на всю длину |
+| `voice_volume` | `number` | Нет | по умолчанию 1 |
+| `music_volume` | `number` | Нет | по умолчанию 0.25 |
+| `original_volume` | `number` | Нет | звук самого видео, по умолчанию 0 |
+| `ducking` | `boolean` | Нет | приглушать музыку под голос, по умолчанию true |
+| `format` | `"mp3" / "m4a" / "wav"` | Нет | extract_audio |
+| `preset` | `"reels_1080x1920" / "hd_720p" / "fullhd_1080p" / "telegram_48mb" / "webm" / "audio_mp3"` | Нет | media_convert |
+| `fit` | `"crop" / "pad"` | Нет | media_convert reels_1080x1920: обрезать края или добавить поля |
+| `fps` | `24 / 25 / 30 / 50 / 60` | Нет | — |
+| `speed` | `number` | Нет | media_convert, по умолчанию 1 |
+| `subtitles_srt` | `string` | Нет | burn_subtitles: текст SRT с таймкодами |
+| `font_size` | `"small" / "medium" / "large"` | Нет | — |
+| `position` | `"bottom" / "middle" / "top"` | Нет | — |
+| `title` | `string` | Нет | имя готового файла без расширения |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/videos/ffmpeg" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Idempotency-Key: $REQUEST_ID" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "operation": "media_probe"
+}'
+```
+
+## Ответы
+
+- 200: Повтор уже завершённого задания
+- 202: Задание принято в очередь
+- default: Ошибка проверки, прав или лимита: ffmpeg_invalid_media, ffmpeg_input_too_large (413), storage_quota_exceeded (409), ffmpeg_queue_full (429), ffmpeg_daily_limit (429), ffmpeg_disabled (503), file_not_found (404), idempotency_conflict (409).
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `object` | `"generation.job"` | Да | — |
+| `model` | `string / null` | Да | null у монтажа (video_montage), который выполняет сама Kvantora без модели. |
+| `operation` | `string / "video_montage"` | Да | — |
+| `status` | `"queued" / "running" / "storing" / "succeeded" / "cancelled" / "failed" / "unknown"` | Да | — |
+| `mock` | `boolean` | Да | — |
+| `created_at` | `string` | Да | — |
+| `updated_at` | `string` | Да | — |
+| `output` | `object / null` | Да | — |
+| `error` | `object / null` | Да | — |
+| `recovery` | `object / null` | Нет | Есть, пока платформа восстанавливает результат, который уже вернула модель, но который ещё не дошёл до вас. Платная генерация повторно не отправляется. Если к deadline_at результат не получен, деньги возвращаются автоматически, а задание получает status failed и error.code result_not_delivered. |
+| `billing` | `object` | Да | — |
+
+### HTTP 202 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `object` | `"generation.job"` | Да | — |
+| `model` | `string / null` | Да | null у монтажа (video_montage), который выполняет сама Kvantora без модели. |
+| `operation` | `string / "video_montage"` | Да | — |
+| `status` | `"queued" / "running" / "storing" / "succeeded" / "cancelled" / "failed" / "unknown"` | Да | — |
+| `mock` | `boolean` | Да | — |
+| `created_at` | `string` | Да | — |
+| `updated_at` | `string` | Да | — |
+| `output` | `object / null` | Да | — |
+| `error` | `object / null` | Да | — |
+| `recovery` | `object / null` | Нет | Есть, пока платформа восстанавливает результат, который уже вернула модель, но который ещё не дошёл до вас. Платная генерация повторно не отправляется. Если к deadline_at результат не получен, деньги возвращаются автоматически, а задание получает status failed и error.code result_not_delivered. |
+| `billing` | `object` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/ffmpeg-process)
