@@ -9,10 +9,10 @@
 | Задача | Материал |
 | --- | --- |
 | Подключить API нейросетей | [Ключ, модель, оценка и первый запрос](https://docs.kvantora.ai/quickstart) |
-| Проверить параметры конкретного запроса | [Справочник API по операциям](./api-reference/) · [OpenAPI](./openapi.yaml) |
+| Проверить параметры конкретного запроса | [Справочник API по операциям](./api-reference/introduction.mdx) · [OpenAPI](./openapi.yaml) |
 | Выбрать языковую модель, генерацию изображений, видео или аудио | [Каталог и публичные ID моделей](https://docs.kvantora.ai/models) |
-| Подключить агент к моделям или сценариям | [MCP и права ключей](https://docs.kvantora.ai/mcp) |
-| Автоматизировать заявки, задачи и обмен данными между сервисами | [Руководства Kvantora Flow](./flow/) · [Каталог интеграций](https://kvantora.ai/integrations) |
+| Подключить ИИ-агента к моделям или сценариям | [MCP и права ключей](https://docs.kvantora.ai/mcp) |
+| Автоматизировать заявки, задачи и обмен данными между сервисами | [Руководства Kvantora Flow](./flow/index.mdx) · [Каталог интеграций](https://kvantora.ai/integrations) |
 
 ## API и примеры
 
@@ -21,7 +21,7 @@
 - [Chat Completions](./api-reference/chat/completions.mdx) — чат, потоковый ответ и вызов функций.
 - [Responses](./api-reference/responses/create.mdx) — текстовый запрос через `POST /v1/responses`.
 - [Embeddings](./api-reference/embeddings/create.mdx) — векторы для поиска и работы с документами.
-- [Примеры на JavaScript и Python](./examples/) — каталог, подготовка запроса, оценка стоимости и отправка.
+- [Примеры на JavaScript и Python](./examples/README.md) — каталог, подготовка запроса, оценка стоимости и отправка.
 
 Для оценки текстового запроса используйте `POST /v1/chat/quote`. Оценка показывает предварительную сумму. Вызов модели выполняется отдельной командой. [Стоимость и баланс](https://docs.kvantora.ai/billing)
 
