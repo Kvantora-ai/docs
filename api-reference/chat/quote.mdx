@@ -1,0 +1,87 @@
+---
+title: POST /v1/chat/quote — Оценка резерва текстового запроса
+description: Оценка резерва текстового запроса. Право text.
+icon: message-square
+canonical: https://docs.kvantora.ai/api-reference/quote-chat
+openapi: POST /v1/chat/quote
+---
+
+`POST https://api.kvantora.ai/v1/chat/quote`
+
+Право text. Та же оценка, что при приёме запроса; без резерва, вызова модели и записи в историю. Оценка токенов приблизительная. Тариф проверяется заново при отправке; max_cost_microrub ограничивает разрешённую оценку резерва.
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `model` | `string` | Да | — |
+| `messages` | `array<object / object / object / object / object>` | Да | — |
+| `max_tokens` | `integer` | Нет | Предел ответа в токенах. Не больше предела вывода модели (max_output в каталоге; 32768, если предел не опубликован), иначе 400 validation_error до резерва. Без поля действует 2048, и резерв считается от 2048. |
+| `max_completion_tokens` | `integer` | Нет | Синоним max_tokens для клиентов OpenAI SDK, с тем же пределом. Если переданы оба поля с разными значениями, запрос отклоняется с 400 invalid_request; одинаковые значения считаются одним пределом. |
+| `temperature` | `number` | Нет | — |
+| `stream` | `boolean` | Нет | — |
+| `stream_options` | `object` | Нет | Принимается для совместимости с OpenAI SDK. Итог (usage и billing) всегда приходит в последнем чанке потока, независимо от include_usage; параметр ничего не меняет. |
+| `tools` | `array<object>` | Нет | — |
+| `tool_choice` | `"auto" / "none" / "required" / object` | Нет | — |
+| `response_format` | `object / object` | Нет | — |
+| `top_p` | `number` | Нет | Передаётся модели. |
+| `stop` | `string / array<string>` | Нет | До четырёх последовательностей остановки. Передаётся модели. |
+| `seed` | `integer` | Нет | Передаётся модели; повторяемость ответа зависит от модели. |
+| `presence_penalty` | `number` | Нет | Передаётся модели. |
+| `frequency_penalty` | `number` | Нет | Передаётся модели. |
+| `logprobs` | `boolean` | Нет | Передаётся модели, но ответ Kvantora пока не содержит logprobs. |
+| `top_logprobs` | `integer` | Нет | Передаётся модели, но ответ Kvantora пока не содержит logprobs. |
+| `parallel_tool_calls` | `boolean` | Нет | Передаётся модели. |
+| `n` | `1` | Нет | Kvantora возвращает один вариант ответа на запрос. n=1 принимается и не передаётся модели, n больше 1 — 400 unsupported_parameter. |
+| `user` | `string` | Нет | Принимается для совместимости и не передаётся модели; на цену не влияет. |
+| `metadata` | `object` | Нет | Принимается для совместимости и не передаётся модели; на цену не влияет. |
+| `store` | `boolean` | Нет | Принимается для совместимости и не передаётся модели; Kvantora не хранит ответы для OpenAI Evals или дистилляции. |
+| `service_tier` | `string` | Нет | Принимается для совместимости и не передаётся модели; на цену не влияет. |
+| `logit_bias` | `object` | Нет | Принимается для совместимости и не передаётся модели. Ключи — номера токенов. |
+| `reasoning_effort` | `"none" / "minimal" / "low" / "medium" / "high" / "xhigh" / "max"` | Нет | Уровень рассуждений. Принимается, только если выбранная модель его поддерживает; иначе 400 unsupported_parameter. |
+| `reasoning` | `object` | Нет | Предел токенов рассуждения. Может только уменьшить серверный предел (4096), большее значение не действует; резерв всегда считается от серверного предела. Применяется у моделей, для которых поставщик публикует бюджет рассуждений; у остальных игнорируется. Нельзя передавать вместе с reasoning_effort. |
+| `max_cost_microrub` | `integer` | Нет | Максимальная разрешённая оценка резерва в микрорублях. Если оценка выше, запрос отклоняется с 409 quote_exceeds_limit до резервирования. |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/chat/quote" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "model": "<public_api_id>",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Привет"
+    }
+  ]
+}'
+```
+
+## Ответы
+
+- 200: Оценка без платной отправки, действительная 30 секунд
+- default: Доступ запрещён, параметры не поддерживаются, превышен максимум или модель недоступна
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `model` | `string` | Да | — |
+| `operation` | `"chat"` | Да | — |
+| `currency` | `"RUB"` | Да | — |
+| `unit` | `"request"` | Да | — |
+| `estimated_cost_microrub` | `integer` | Да | — |
+| `input_tokens_estimate` | `integer` | Да | — |
+| `max_output_tokens` | `integer` | Да | max_tokens запроса: не больше предела вывода модели (32768, если предел не опубликован) |
+| `expires_at` | `string` | Да | — |
+| `reservation_created` | `false` | Да | — |
+| `estimation_only` | `true` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/quote-chat)
