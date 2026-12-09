@@ -1,0 +1,72 @@
+---
+title: POST /v1/embeddings — Векторизация текста
+description: Преобразуйте текст в векторы для поиска и обработки документов. Поля входа, пример cURL и формат ответа.
+icon: shapes
+canonical: https://docs.kvantora.ai/api-reference/create-embeddings
+openapi: POST /v1/embeddings
+---
+
+`POST https://api.kvantora.ai/v1/embeddings`
+
+Требуемое право: embeddings. Неизвестные поля и неподдерживаемые формы отклоняются до резервирования. Совместимость ограничена этой схемой.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header · `string` | Нет | Рекомендуется для каждого запроса. Один стабильный ключ на логический запрос; при повторе с тем же телом, тем же credential и endpoint возвращается исходный результат (replay:true) без нового списания. Новый ключ создаёт новый запрос. Если заголовок не передан, сервер подставляет случайный ключ, и повтор после сетевой ошибки будет оплачен как новый запрос. |
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `model` | `string` | Да | — |
+| `input` | `string / array<string>` | Да | — |
+| `encoding_format` | `"float" / "base64"` | Нет | — |
+| `dimensions` | `integer` | Нет | — |
+| `max_cost_microrub` | `integer` | Нет | Максимальная разрешённая оценка резерва в микрорублях. Если оценка выше, запрос отклоняется с 409 quote_exceeds_limit до резервирования. |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/embeddings" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "model": "<public_api_id>",
+  "input": "Привет"
+}'
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- 202: Исход уточняется; резерв сохраняется
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `object` | `"list"` | Да | — |
+| `model` | `string` | Да | — |
+| `data` | `array<object>` | Да | — |
+| `usage` | `object` | Да | — |
+| `billing` | `object` | Нет | — |
+| `id` | `string` | Нет | — |
+
+### HTTP 202 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | ID запроса, req_ и 32 шестнадцатеричных символа. |
+| `object` | `"request"` | Да | — |
+| `status` | `"pending" / "needs_reconciliation"` | Да | needs_reconciliation: исход неизвестен и уточняется. |
+| `replay` | `true` | Нет | Есть только у повтора с тем же ключом. |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/create-embeddings)
