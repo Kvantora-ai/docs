@@ -1,0 +1,51 @@
+---
+title: POST /mcp — MCP Streamable HTTP
+description: Подключите MCP-клиент через Streamable HTTP. Адрес подключения, права ключа, методы и ответы.
+icon: plug
+canonical: https://docs.kvantora.ai/api-reference/mcp
+openapi: POST /mcp
+---
+
+`POST https://mcp.kvantora.ai/mcp`
+
+Stateless MCP через официальный SDK. Accept: application/json, text/event-stream. initialize, notifications/initialized, tools/list, tools/call. GET и DELETE возвращают 405. mcp:read разрешает чтение; mcp:invoke вместе с правом операции разрешает вызовы только через API Kvantora. Дневной бюджет API-ключа общий. Два активных tool на организацию, четыре на процесс; превышение возвращает tool isError/mcp_busy. Body до 64 КиБ, результат до 512 КиБ.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `Accept` | header · `string` | Да | — |
+| `MCP-Protocol-Version` | header · `string` | Нет | — |
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `jsonrpc` | `"2.0"` | Да | — |
+| `id` | `string / integer` | Нет | — |
+| `method` | `string` | Да | — |
+| `params` | `object` | Нет | — |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://mcp.kvantora.ai/mcp" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Accept: application/json, text/event-stream" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "jsonrpc": "2.0",
+  "method": "tools/list"
+}'
+```
+
+## Ответы
+
+- 200: JSON-RPC результат
+- 202: Уведомление принято
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/mcp)

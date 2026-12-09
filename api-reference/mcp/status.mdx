@@ -1,0 +1,41 @@
+---
+title: GET /mcp/status — Статус MCP
+description: "Статус MCP. Требуемое право: mcp:read / mcp:invoke / scoped MCP token"
+icon: plug
+canonical: https://docs.kvantora.ai/api-reference/mcp-status
+openapi: GET /mcp/status
+---
+
+`GET https://mcp.kvantora.ai/mcp/status`
+
+Требуемое право: mcp:read / mcp:invoke / scoped MCP token
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://mcp.kvantora.ai/mcp/status" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `available` | `boolean` | Да | — |
+| `transport` | `"streamable-http"` | Да | — |
+| `stateless` | `true` | Да | — |
+| `scopes` | `array<string>` | Да | Права ключа. |
+| `automations` | `object` | Да | — |
+| `agents` | `object` | Да | — |
+| `tools` | `array<string>` | Да | — |
+| `nextStep` | `string` | Да | Подсказка, что делать дальше. |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/mcp-status)
