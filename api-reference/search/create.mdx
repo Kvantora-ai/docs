@@ -1,0 +1,90 @@
+---
+title: POST /v1/search — Выполнить поиск
+description: "Выполнить поиск. Требуемое право: text."
+icon: search
+canonical: https://docs.kvantora.ai/api-reference/search
+openapi: POST /v1/search
+---
+
+`POST https://api.kvantora.ai/v1/search`
+
+Требуемое право: text. Поисковый запрос передаётся в prompt или input; поддерживаемые settings берутся из карточки модели. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header · `string` | Да | Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же credential/endpoint. Новый ключ создаёт новый запрос. |
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `model` | `string` | Да | Публичный ID модели из каталога. |
+| `max_cost_microrub` | `integer` | Нет | Максимальная разрешённая оценка резерва в микрорублях. |
+| `prompt` | `string` | Нет | Текст запроса; не передавайте одновременно с input. |
+| `input` | `string` | Нет | Текст запроса; не передавайте одновременно с prompt. |
+| `file_id` | `string` | Нет | ID собственного файла, завершившего загрузку и проверку. |
+| `file_ids` | `array<string>` | Нет | ID собственных файлов без повторов. Допустимое количество зависит от модели. |
+| `n` | `integer` | Нет | Количество изображений при генерации или редактировании, если модель это поддерживает. Проверяется по ограничениям модели. |
+| `settings` | `object` | Нет | Только поддерживаемые моделью настройки из каталога; неизвестные настройки отклоняются до резерва. |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/search" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Idempotency-Key: $REQUEST_ID" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "model": "<public_api_id>",
+  "input": "Что такое эмбеддинги?"
+}'
+```
+
+## Ответы
+
+- 200: Повтор уже завершённого задания
+- 202: Задание принято
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `object` | `"generation.job"` | Да | — |
+| `model` | `string / null` | Да | null у монтажа (video_montage), который выполняет сама Kvantora без модели. |
+| `operation` | `string / "video_montage"` | Да | — |
+| `status` | `"queued" / "running" / "storing" / "succeeded" / "cancelled" / "failed" / "unknown"` | Да | — |
+| `mock` | `boolean` | Да | — |
+| `created_at` | `string` | Да | — |
+| `updated_at` | `string` | Да | — |
+| `output` | `object / null` | Да | — |
+| `error` | `object / null` | Да | — |
+| `recovery` | `object / null` | Нет | Есть, пока платформа восстанавливает результат, который уже вернула модель, но который ещё не дошёл до вас. Платная генерация повторно не отправляется. Если к deadline_at результат не получен, деньги возвращаются автоматически, а задание получает status failed и error.code result_not_delivered. |
+| `billing` | `object` | Да | — |
+
+### HTTP 202 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `object` | `"generation.job"` | Да | — |
+| `model` | `string / null` | Да | null у монтажа (video_montage), который выполняет сама Kvantora без модели. |
+| `operation` | `string / "video_montage"` | Да | — |
+| `status` | `"queued" / "running" / "storing" / "succeeded" / "cancelled" / "failed" / "unknown"` | Да | — |
+| `mock` | `boolean` | Да | — |
+| `created_at` | `string` | Да | — |
+| `updated_at` | `string` | Да | — |
+| `output` | `object / null` | Да | — |
+| `error` | `object / null` | Да | — |
+| `recovery` | `object / null` | Нет | Есть, пока платформа восстанавливает результат, который уже вернула модель, но который ещё не дошёл до вас. Платная генерация повторно не отправляется. Если к deadline_at результат не получен, деньги возвращаются автоматически, а задание получает status failed и error.code result_not_delivered. |
+| `billing` | `object` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/search)
