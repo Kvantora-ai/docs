@@ -1,0 +1,82 @@
+---
+title: "POST /v1/messages — Messages: stateless текст"
+description: Получите текст через Messages API в совместимом формате Anthropic. Параметры, cURL и коды ответа.
+icon: messages-square
+canonical: https://docs.kvantora.ai/api-reference/create-message
+openapi: POST /v1/messages
+---
+
+`POST https://api.kvantora.ai/v1/messages`
+
+Требуемое право: text. Неизвестные поля и неподдерживаемые формы отклоняются до резервирования. Совместимость ограничена этой схемой.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header · `string` | Нет | Рекомендуется для каждого запроса. Один стабильный ключ на логический запрос; при повторе с тем же телом, тем же credential и endpoint возвращается исходный результат (replay:true) без нового списания. Новый ключ создаёт новый запрос. Если заголовок не передан, сервер подставляет случайный ключ, и повтор после сетевой ошибки будет оплачен как новый запрос. |
+| `anthropic-version` | header · `"2023-06-01"` | Нет | — |
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `model` | `string` | Да | — |
+| `messages` | `array<object>` | Да | — |
+| `system` | `string` | Нет | — |
+| `max_tokens` | `integer` | Да | — |
+| `temperature` | `number` | Нет | — |
+| `stream` | `false` | Нет | — |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/messages" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "model": "<public_api_id>",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Привет"
+    }
+  ],
+  "max_tokens": 1
+}'
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- 202: Исход уточняется; резерв сохраняется
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `type` | `"message"` | Да | — |
+| `role` | `"assistant"` | Да | — |
+| `model` | `string` | Нет | — |
+| `content` | `array<object>` | Да | — |
+| `stop_reason` | `"end_turn" / "max_tokens"` | Нет | — |
+| `usage` | `object` | Да | — |
+| `billing` | `object` | Нет | — |
+
+### HTTP 202 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | ID запроса, req_ и 32 шестнадцатеричных символа. |
+| `object` | `"request"` | Да | — |
+| `status` | `"pending" / "needs_reconciliation"` | Да | needs_reconciliation: исход неизвестен и уточняется. |
+| `replay` | `true` | Нет | Есть только у повтора с тем же ключом. |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/create-message)
