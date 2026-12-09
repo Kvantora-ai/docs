@@ -1,0 +1,80 @@
+---
+title: POST /v1/jina/search — Поиск в интернете
+description: "Поиск в интернете. Требуемое право: text."
+icon: search
+canonical: https://docs.kvantora.ai/api-reference/create-jina-search
+openapi: POST /v1/jina/search
+---
+
+`POST https://api.kvantora.ai/v1/jina/search`
+
+Требуемое право: text. Модель jina/jina-search. Ищет страницы и возвращает их текст в том же ответе. Синхронный ответ: оценка и резерв создаются при приёме, списание — по фактическим usage.tokens после ответа. Оплачиваемые токены — сумма usage.tokens всех страниц, но не меньше 10 000 за запрос. Резерв — max(10 000, num × 20 000) токенов по цене модели. Неизвестные поля и недопустимые значения отклоняются до резервирования.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header · `string` | Нет | Рекомендуется для каждого запроса. Повтор с тем же телом, тем же ключом API и endpoint возвращает исходный результат (replay:true) без нового списания. Без заголовка сервер подставляет случайный ключ. |
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `model` | `string` | Да | jina/jina-search. |
+| `q` | `string` | Да | Поисковый запрос. |
+| `num` | `integer` | Нет | Сколько результатов вернуть. |
+| `gl` | `string` | Нет | Страна поиска, например RU. |
+| `hl` | `string` | Нет | Язык интерфейса поиска, например ru. |
+| `site` | `array<string>` | Нет | Искать только на этих доменах. |
+| `respond_with` | `"markdown" / "html" / "text"` | Нет | Формат текста страниц; по умолчанию markdown. |
+| `retain_images` | `"all" / "none" / "alt"` | Нет | none убирает картинки из текста и экономит токены. |
+| `no_cache` | `boolean` | Нет | Не брать страницы из кэша. |
+| `max_cost_microrub` | `integer` | Нет | Максимальная разрешённая оценка резерва в микрорублях. Если оценка выше, запрос отклоняется с 409 quote_exceeds_limit до резервирования. |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/jina/search" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "model": "jina/jina-search",
+  "q": "курс доллара на сегодня",
+  "num": 3,
+  "retain_images": "none"
+}'
+```
+
+## Ответы
+
+- 200: Найденные страницы
+- 202: Исход уточняется; резерв сохраняется
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; при неизвестном исходе резерв удерживается до выяснения.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | Номер запроса (как в заголовке x-request-id). |
+| `object` | `"search.results"` | Нет | — |
+| `model` | `string` | Да | — |
+| `data` | `array<object>` | Да | — |
+| `usage` | `object` | Нет | — |
+| `billing` | `object` | Нет | — |
+| `replay` | `boolean` | Нет | — |
+
+### HTTP 202 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | ID запроса, req_ и 32 шестнадцатеричных символа. |
+| `object` | `"request"` | Да | — |
+| `status` | `"pending" / "needs_reconciliation"` | Да | needs_reconciliation: исход неизвестен и уточняется. |
+| `replay` | `true` | Нет | Есть только у повтора с тем же ключом. |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/create-jina-search)

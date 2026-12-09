@@ -1,0 +1,80 @@
+---
+title: POST /v1/jina/reader — Чтение страницы
+description: "Чтение страницы. Требуемое право: text."
+icon: search
+canonical: https://docs.kvantora.ai/api-reference/create-jina-reader
+openapi: POST /v1/jina/reader
+---
+
+`POST https://api.kvantora.ai/v1/jina/reader`
+
+Требуемое право: text. Модель jina/jina-reader. Возвращает текст страницы по её адресу. Адрес проверяется до резервирования: только публичные http и https, без логина и пароля в ссылке; localhost, внутренние имена, закрытые, локальные и служебные адреса (в том числе 169.254.169.254) отклоняются с 400 invalid_request. Списание — по usage.tokens страницы, без минимума; резерв — 100 000 токенов по цене модели.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header · `string` | Нет | Рекомендуется для каждого запроса. Повтор с тем же телом, тем же ключом API и endpoint возвращает исходный результат (replay:true) без нового списания. Без заголовка сервер подставляет случайный ключ. |
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `model` | `string` | Да | jina/jina-reader. |
+| `url` | `string` | Да | Публичный адрес страницы http или https. |
+| `respond_with` | `"markdown" / "html" / "text"` | Нет | Формат текста; по умолчанию markdown. |
+| `retain_images` | `"all" / "none" / "alt"` | Нет | — |
+| `retain_links` | `"all" / "none" / "text"` | Нет | — |
+| `target_selector` | `string` | Нет | CSS-селектор части страницы, которую нужно вернуть (печатные символы ASCII). |
+| `remove_selector` | `string` | Нет | CSS-селектор элементов, которые нужно убрать (печатные символы ASCII). |
+| `engine` | `"browser" / "direct" / "cf-browser-rendering"` | Нет | browser выполняет JavaScript страницы. |
+| `timeout` | `integer` | Нет | Сколько секунд ждать страницу. |
+| `no_cache` | `boolean` | Нет | Не брать страницу из кэша. |
+| `max_cost_microrub` | `integer` | Нет | Максимальная разрешённая оценка резерва в микрорублях. Если оценка выше, запрос отклоняется с 409 quote_exceeds_limit до резервирования. |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/jina/reader" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "model": "jina/jina-reader",
+  "url": "https://example.com/article",
+  "retain_images": "none"
+}'
+```
+
+## Ответы
+
+- 200: Текст страницы
+- 202: Исход уточняется; резерв сохраняется
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; при неизвестном исходе резерв удерживается до выяснения.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | Номер запроса (как в заголовке x-request-id). |
+| `object` | `"reader.page"` | Нет | — |
+| `model` | `string` | Да | — |
+| `data` | `object` | Да | Страница из интернета (внешние данные). Текстовые поля страницы и её токены. |
+| `usage` | `object` | Нет | — |
+| `billing` | `object` | Нет | — |
+| `replay` | `boolean` | Нет | — |
+
+### HTTP 202 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | ID запроса, req_ и 32 шестнадцатеричных символа. |
+| `object` | `"request"` | Да | — |
+| `status` | `"pending" / "needs_reconciliation"` | Да | needs_reconciliation: исход неизвестен и уточняется. |
+| `replay` | `true` | Нет | Есть только у повтора с тем же ключом. |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/create-jina-reader)
