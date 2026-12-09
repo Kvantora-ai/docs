@@ -1,0 +1,76 @@
+---
+title: POST /v1/agent-runs — Запустить агента из сценария
+description: Запустите агента из сценария Kvantora Flow с контекстом запуска и стабильным ключом идемпотентности.
+icon: bot
+canonical: https://docs.kvantora.ai/api-reference/create-agent-run
+openapi: POST /v1/agent-runs
+---
+
+`POST https://api.kvantora.ai/v1/agent-runs`
+
+Требуемое право: text. Только изнутри запущенного сценария Kvantora Flow: нужны заголовки X-Kvantora-Automation-Run и Idempotency-Key. Запуск асинхронный; результат читайте по resultUrl. Повтор с тем же Idempotency-Key и тем же телом возвращает тот же запуск (200), другое тело с тем же ключом — 409 idempotency_mismatch. Предел стоимости max_cost_microrub обязателен.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `Idempotency-Key` | header · `string` | Да | Один стабильный ключ на логический запуск агента. |
+| `X-Kvantora-Automation-Run` | header · `string` | Да | Идентификатор текущего запуска сценария. Без действующего запуска и ключа этого проекта — 403 automation_execution_required. |
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `agent_id` | `string` | Да | ID опубликованного агента из GET /v1/agents. |
+| `content` | `string` | Да | Задание агенту; пробелы по краям обрезаются. |
+| `max_cost_microrub` | `integer` | Да | Предел стоимости запуска в микрорублях. |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/agent-runs" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Idempotency-Key: $REQUEST_ID" \
+  --header "X-Kvantora-Automation-Run: $AUTOMATION_RUN_ID" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "agent_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "content": "Привет",
+  "max_cost_microrub": 0
+}'
+```
+
+## Ответы
+
+- 200: Повтор уже принятого запуска
+- 202: Запуск принят
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `runId` | `string` | Да | — |
+| `state` | `"QUEUED" / "RUNNING" / "WAITING_FOR_TOOL" / "WAITING_FOR_APPROVAL" / "WAITING_FOR_SUBAGENT" / "PAUSED" / "RETRY_SCHEDULED" / "NEEDS_RECONCILIATION" / "SUCCEEDED" / "FAILED" / "CANCELLED" / "TIMED_OUT"` | Да | — |
+| `done` | `false` | Да | — |
+| `resultUrl` | `string` | Да | Относительный адрес для чтения результата. |
+| `replay` | `boolean` | Нет | — |
+| `conversationId` | `string` | Нет | — |
+
+### HTTP 202 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `runId` | `string` | Да | — |
+| `state` | `"QUEUED" / "RUNNING" / "WAITING_FOR_TOOL" / "WAITING_FOR_APPROVAL" / "WAITING_FOR_SUBAGENT" / "PAUSED" / "RETRY_SCHEDULED" / "NEEDS_RECONCILIATION" / "SUCCEEDED" / "FAILED" / "CANCELLED" / "TIMED_OUT"` | Да | — |
+| `done` | `false` | Да | — |
+| `resultUrl` | `string` | Да | Относительный адрес для чтения результата. |
+| `replay` | `boolean` | Нет | — |
+| `conversationId` | `string` | Нет | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/create-agent-run)

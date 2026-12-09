@@ -1,0 +1,48 @@
+---
+title: GET /v1/agent-runs/{runId} — Состояние запуска агента
+description: "Состояние запуска агента. Требуемое право: text."
+icon: bot
+canonical: https://docs.kvantora.ai/api-reference/get-agent-run
+openapi: GET /v1/agent-runs/{runId}
+---
+
+`GET https://api.kvantora.ai/v1/agent-runs/{runId}`
+
+Требуемое право: text. Только изнутри запущенного сценария Kvantora Flow: нужен заголовок X-Kvantora-Automation-Run. Запуск виден только ключу, который его создал.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `runId` | path · `string` | Да | — |
+| `X-Kvantora-Automation-Run` | header · `string` | Да | — |
+| `Idempotency-Key` | header · `string` | Нет | Если указан, запуск ищется только среди созданных с этим ключом. |
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/agent-runs/<runId>" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "X-Kvantora-Automation-Run: $AUTOMATION_RUN_ID"
+```
+
+## Ответы
+
+- 200: Состояние запуска
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `runId` | `string` | Да | — |
+| `state` | `"QUEUED" / "RUNNING" / "WAITING_FOR_TOOL" / "WAITING_FOR_APPROVAL" / "WAITING_FOR_SUBAGENT" / "PAUSED" / "RETRY_SCHEDULED" / "NEEDS_RECONCILIATION" / "SUCCEEDED" / "FAILED" / "CANCELLED" / "TIMED_OUT"` | Да | — |
+| `done` | `boolean` | Да | true для SUCCEEDED, FAILED, CANCELLED и TIMED_OUT. |
+| `operationKey` | `string` | Нет | — |
+| `output` | `—` | Нет | Результат агента; только при done:true. |
+| `errorCode` | `string / null` | Нет | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/get-agent-run)

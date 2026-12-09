@@ -1,0 +1,34 @@
+---
+title: GET /v1/agents — Агенты, доступные сценарию
+description: "Агенты, доступные сценарию. Требуемое право: text."
+icon: bot
+canonical: https://docs.kvantora.ai/api-reference/list-agents
+openapi: GET /v1/agents
+---
+
+`GET https://api.kvantora.ai/v1/agents`
+
+Требуемое право: text. Только для ключей, выданных запуску сценария Kvantora Flow. Возвращает опубликованные активные агенты проекта, которым разрешена модель ключа.
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/agents" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Список агентов
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `items` | `array<object>` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/list-agents)
