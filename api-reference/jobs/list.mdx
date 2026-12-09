@@ -1,0 +1,41 @@
+---
+title: GET /v1/jobs — Список своих заданий
+description: "Список своих заданий. Требуемое право: jobs:read"
+icon: list-checks
+canonical: https://docs.kvantora.ai/api-reference/list-jobs
+openapi: GET /v1/jobs
+---
+
+`GET https://api.kvantora.ai/v1/jobs`
+
+Требуемое право: jobs:read
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `after` | query · `string` | Нет | — |
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/jobs" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `data` | `array<object>` | Да | — |
+| `next_cursor` | `string / null` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/list-jobs)

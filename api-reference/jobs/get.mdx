@@ -1,0 +1,51 @@
+---
+title: GET /v1/jobs/{id} — Проверить задание
+description: "Проверить задание. Требуемое право: jobs:read"
+icon: list-checks
+canonical: https://docs.kvantora.ai/api-reference/get-job
+openapi: GET /v1/jobs/{id}
+---
+
+`GET https://api.kvantora.ai/v1/jobs/{id}`
+
+Требуемое право: jobs:read
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | path · `string` | Да | — |
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/jobs/<id>" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `object` | `"generation.job"` | Да | — |
+| `model` | `string / null` | Да | null у монтажа (video_montage), который выполняет сама Kvantora без модели. |
+| `operation` | `string / "video_montage"` | Да | — |
+| `status` | `"queued" / "running" / "storing" / "succeeded" / "cancelled" / "failed" / "unknown"` | Да | — |
+| `mock` | `boolean` | Да | — |
+| `created_at` | `string` | Да | — |
+| `updated_at` | `string` | Да | — |
+| `output` | `object / null` | Да | — |
+| `error` | `object / null` | Да | — |
+| `recovery` | `object / null` | Нет | Есть, пока платформа восстанавливает результат, который уже вернула модель, но который ещё не дошёл до вас. Платная генерация повторно не отправляется. Если к deadline_at результат не получен, деньги возвращаются автоматически, а задание получает status failed и error.code result_not_delivered. |
+| `billing` | `object` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/get-job)
