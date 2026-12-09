@@ -1,0 +1,4476 @@
+openapi: 3.1.0
+info:
+  title: Kvantora API
+  version: 3.0.0
+  description: "API Kvantora: публичный каталог, текст, медиа, файлы и MCP. Деньги передаются целыми
+    микрорублями: 1 RUB = 1 000 000 микрорублей. Суммы для отображения в рублях округляются;
+    точные значения расчётов сохраняются в микрорублях. Возможность запуска зависит от доступности операции и
+    подключения аккаунта; публикация карточки не включает платные вызовы."
+servers:
+  - url: https://api.kvantora.ai
+    description: Публичный адрес API Kvantora. Доступность платных операций определяется подключением сервиса.
+security:
+  - bearerAuth: []
+paths:
+  /v1/models:
+    get:
+      operationId: listModels
+      summary: Единый каталог моделей
+      description: "Требуемое право: models:read, inference или любое право операции. Параметр, которого нет в списке, отклоняется с 400 validation_error; organizationId, organization_id, tenantId и tenant_id принимаются, но не учитываются: организацию определяет ключ."
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+        - name: operation
+          in: query
+          description: Оставляет модели, у которых есть эта операция. Неизвестное значение отклоняется с 400.
+          schema:
+            type: string
+            enum: [chat, vision, embedding, rerank, image_generation, image_editing, video_generation, speech_to_text, text_to_speech, audio_generation, music, audio_processing, audio_analysis, voice_clone, lyrics, ocr, search, three_d, moderation, translation, text_analysis, image_analysis, video_analysis, decision, unknown]
+        - name: q
+          in: query
+          description: Поиск без учёта регистра по публичному ID, aliases, названию, разработчику, категориям задач, операциям, возможностям и входным/выходным модальностям. Должны найтись все слова запроса; знаки между словами не учитываются («gpt-6», «gpt 6» и «gpt6» находят одно и то же). Canonical ID и slug сопоставляются точно; описания моделей не участвуют.
+          schema:
+            type: string
+            maxLength: 200
+        - name: category
+          in: query
+          required: false
+          description: Категория задачи Kvantora. Фильтрует модели по назначению, например OCR, переводу или анализу изображений.
+          schema:
+            type: string
+            enum: [text, reasoning, multimodal, embeddings, rerank, decisions, moderation, image_generation, image_editing, image_analysis, text_to_speech, speech_to_text, audio_generation, music, video_generation, video_analysis, ocr, translation, text_analysis, search, three_d, other]
+        - name: group
+          in: query
+          required: false
+          description: Раздел каталога по основной задаче модели (primary_category). language — текст, рассуждения, мультимодальные, эмбеддинги, ранжирование, решения, модерация; image — генерация, редактирование и анализ изображений; audio — озвучивание, распознавание речи, аудио, музыка; video — генерация и анализ видео; documents — OCR, перевод, анализ текста; web — поиск; three_d — 3D.
+          schema:
+            type: string
+            enum: [language, image, audio, video, documents, web, three_d]
+        - name: sort
+          in: query
+          required: false
+          description: Порядок списка. Без параметра — newest (сначала новые, предварительные версии позже), а если задан q — relevance (по близости совпадения). Остальные значения — name_asc, context_desc, popularity_desc.
+          schema:
+            type: string
+            enum: [newest, name_asc, context_desc, popularity_desc, relevance]
+        - name: enabled
+          in: query
+          description: Без параметра работает как enabled=true — в списке только модели, которые можно запустить сейчас. enabled=false оставляет только остальные.
+          schema:
+            type: boolean
+            default: true
+        - name: vendor
+          in: query
+          description: Разработчик модели (как в поле developer).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - name: modality
+          in: query
+          description: Модальность входа или выхода, например image.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 80
+        - name: capabilities
+          in: query
+          description: Возможности через запятую; у модели должны быть все.
+          schema:
+            type: string
+        - name: lifecycle
+          in: query
+          description: active по умолчанию. Снятых моделей в /v1/models нет, поэтому removed даёт пустой список.
+          schema:
+            type: string
+            enum: [active, removed]
+            default: active
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelList"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/chat/quote:
+    post:
+      operationId: quoteChat
+      summary: Оценка резерва текстового запроса
+      description: "Право text. Та же оценка, что при приёме запроса; без резерва, вызова модели и записи в историю. Оценка токенов приблизительная. Тариф проверяется заново при отправке; max_cost_microrub ограничивает разрешённую оценку резерва."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+      responses:
+        "200":
+          description: Оценка без платной отправки, действительная 30 секунд
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [model, operation, currency, unit, estimated_cost_microrub, input_tokens_estimate, max_output_tokens, expires_at, reservation_created, estimation_only]
+                properties:
+                  model: {type: string}
+                  operation: {const: chat}
+                  currency: {const: RUB}
+                  unit: {const: request}
+                  estimated_cost_microrub: {type: integer, minimum: 0, maximum: 9007199254740991}
+                  input_tokens_estimate: {type: integer, minimum: 1}
+                  max_output_tokens: {type: integer, minimum: 1, description: "max_tokens запроса: не больше предела вывода модели (32768, если предел не опубликован)"}
+                  expires_at: {type: string, format: date-time}
+                  reservation_created: {const: false}
+                  estimation_only: {const: true}
+        default:
+          description: Доступ запрещён, параметры не поддерживаются, превышен максимум или модель недоступна
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/chat/completions:
+    post:
+      operationId: createChatCompletion
+      summary: Текст, функции и JSON
+      description: "Требуемое право: text. Неизвестные поля и неподдерживаемые формы отклоняются до резервирования.
+        Совместимость ограничена этой схемой. stream:true доступен, пока потоковый режим включён в сервисе, иначе 503 stream_not_enabled. Поток заканчивается [DONE]; SSE
+        содержит финальный usage/billing или ошибку. Разрыв потока не отменяет платную обработку."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Рекомендуется для каждого запроса. Один стабильный ключ на логический запрос; при
+            повторе с тем же телом, тем же credential и endpoint возвращается исходный результат (replay:true)
+            без нового списания. Новый ключ создаёт новый запрос. Если заголовок не передан, сервер подставляет
+            случайный ключ, и повтор после сетевой ошибки будет оплачен как новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatCompletion"
+            text/event-stream:
+              schema:
+                type: string
+                description: >-
+                  Фрагменты chat.completion.chunk. Статус 200 уходит после того, как модель приняла запрос; отказ раньше —
+                  обычный JSON-ответ с кодом ошибки. choices[0].delta.content — текст ответа, choices[0].delta.reasoning —
+                  рассуждения модели (строка, если модель их отдаёт; не сохраняются и не возвращаются при повторе).
+              example: |+
+                data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","reasoning":"Столица Франции"},"finish_reason":null}]}
+
+                data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Тест"},"finish_reason":null}]}
+
+                data: [DONE]
+
+        "202":
+          description: Исход уточняется; резерв сохраняется
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pending"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/responses:
+    post:
+      operationId: createResponse
+      summary: "Responses: stateless текст"
+      description: "Требуемое право: text. Неизвестные поля и неподдерживаемые формы отклоняются до резервирования.
+        Совместимость ограничена этой схемой."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Рекомендуется для каждого запроса. Один стабильный ключ на логический запрос; при
+            повторе с тем же телом, тем же credential и endpoint возвращается исходный результат (replay:true)
+            без нового списания. Новый ключ создаёт новый запрос. Если заголовок не передан, сервер подставляет
+            случайный ключ, и повтор после сетевой ошибки будет оплачен как новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResponsesRequest"
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Response"
+        "202":
+          description: Исход уточняется; резерв сохраняется
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pending"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/messages:
+    post:
+      operationId: createMessage
+      summary: "Messages: stateless текст"
+      description: "Требуемое право: text. Неизвестные поля и неподдерживаемые формы отклоняются до резервирования.
+        Совместимость ограничена этой схемой."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Рекомендуется для каждого запроса. Один стабильный ключ на логический запрос; при
+            повторе с тем же телом, тем же credential и endpoint возвращается исходный результат (replay:true)
+            без нового списания. Новый ключ создаёт новый запрос. Если заголовок не передан, сервер подставляет
+            случайный ключ, и повтор после сетевой ошибки будет оплачен как новый запрос.
+        - name: anthropic-version
+          in: header
+          schema:
+            const: 2023-06-01
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessagesRequest"
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "202":
+          description: Исход уточняется; резерв сохраняется
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pending"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+        - bearerAuth: []
+        - anthropicKey: []
+  /v1/embeddings:
+    post:
+      operationId: createEmbeddings
+      summary: Векторизация текста
+      description: "Требуемое право: embeddings. Неизвестные поля и неподдерживаемые формы отклоняются до
+        резервирования. Совместимость ограничена этой схемой."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Рекомендуется для каждого запроса. Один стабильный ключ на логический запрос; при
+            повторе с тем же телом, тем же credential и endpoint возвращается исходный результат (replay:true)
+            без нового списания. Новый ключ создаёт новый запрос. Если заголовок не передан, сервер подставляет
+            случайный ключ, и повтор после сетевой ошибки будет оплачен как новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmbeddingsRequest"
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Embeddings"
+        "202":
+          description: Исход уточняется; резерв сохраняется
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pending"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/rerank:
+    post:
+      operationId: createRerank
+      summary: Ранжирование документов
+      description: "Требуемое право: text. Упорядочивает документы по релевантности запросу. Синхронный ответ, как у
+        текстовых операций: оценка стоимости и резерв создаются при приёме, итоговая сумма — после ответа. Неизвестные
+        поля и неподдерживаемые формы отклоняются до резервирования. Не более 1 000 документов. Весь запрос после
+        приведения к каноническому виду (компактный JSON) — до 4 194 304 байт (4 МиБ), больше — 413
+        request_payload_too_large; запрос больше 1 МиБ отклоняется раньше с 400 invalid_request. Допустимость операции для модели смотрите в каталоге (availability.operations)."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Рекомендуется для каждого запроса. Один стабильный ключ на логический запрос; при
+            повторе с тем же телом, тем же credential и endpoint возвращается исходный результат (replay:true)
+            без нового списания. Новый ключ создаёт новый запрос. Если заголовок не передан, сервер подставляет
+            случайный ключ, и повтор после сетевой ошибки будет оплачен как новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RerankRequest"
+      responses:
+        "200":
+          description: Документы упорядочены
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rerank"
+        "202":
+          description: Исход уточняется; резерв сохраняется
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pending"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jina/search:
+    post:
+      operationId: createJinaSearch
+      summary: Поиск в интернете
+      description: "Требуемое право: text. Модель jina/jina-search. Ищет страницы и возвращает их текст в том же ответе.
+        Синхронный ответ: оценка и резерв создаются при приёме, списание — по фактическим usage.tokens после ответа.
+        Оплачиваемые токены — сумма usage.tokens всех страниц, но не меньше 10 000 за запрос. Резерв — max(10 000,
+        num × 20 000) токенов по цене модели. Неизвестные поля и недопустимые значения отклоняются до резервирования."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Рекомендуется для каждого запроса. Повтор с тем же телом, тем же ключом API и endpoint возвращает
+            исходный результат (replay:true) без нового списания. Без заголовка сервер подставляет случайный ключ.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JinaSearchRequest"
+      responses:
+        "200":
+          description: Найденные страницы
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JinaSearch"
+        "202":
+          description: Исход уточняется; резерв сохраняется
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pending"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; при неизвестном исходе резерв
+            удерживается до выяснения.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jina/reader:
+    post:
+      operationId: createJinaReader
+      summary: Чтение страницы
+      description: "Требуемое право: text. Модель jina/jina-reader. Возвращает текст страницы по её адресу. Адрес
+        проверяется до резервирования: только публичные http и https, без логина и пароля в ссылке; localhost,
+        внутренние имена, закрытые, локальные и служебные адреса (в том числе 169.254.169.254) отклоняются с 400
+        invalid_request. Списание — по usage.tokens страницы, без минимума; резерв — 100 000 токенов по цене модели."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Рекомендуется для каждого запроса. Повтор с тем же телом, тем же ключом API и endpoint возвращает
+            исходный результат (replay:true) без нового списания. Без заголовка сервер подставляет случайный ключ.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JinaReaderRequest"
+      responses:
+        "200":
+          description: Текст страницы
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JinaReader"
+        "202":
+          description: Исход уточняется; резерв сохраняется
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pending"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; при неизвестном исходе резерв
+            удерживается до выяснения.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/images/generations:
+    post:
+      operationId: image_generation
+      summary: "Создать задание: image_generation"
+      description: "Требуемое право: images. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/image_generation"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/images/edits:
+    post:
+      operationId: image_editing
+      summary: "Создать задание: image_editing"
+      description: "Требуемое право: images. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/image_editing"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/videos:
+    post:
+      operationId: video_generation
+      summary: "Создать задание: video_generation"
+      description: "Требуемое право: video. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/video_generation"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/3d/generations:
+    post:
+      operationId: three_d
+      summary: Создать 3D-модель
+      description: "Требуемое право: three_d. Описание или исходное изображение передаются через prompt/input или file_id/file_ids. Результат — файл 3D-модели (например, GLB). Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/three_d"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/audio/speech:
+    post:
+      operationId: text_to_speech
+      summary: "Создать задание: text_to_speech"
+      description: "Требуемое право: audio. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/text_to_speech"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/audio/transcriptions:
+    post:
+      operationId: speech_to_text
+      summary: "Создать задание: speech_to_text"
+      description: "Требуемое право: audio. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/speech_to_text"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/audio/music:
+    post:
+      operationId: music
+      summary: Создать музыку
+      description: "Требуемое право: audio. Описание композиции передаётся в prompt или input. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/music"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/audio/generations:
+    post:
+      operationId: audio_generation
+      summary: Сгенерировать звук
+      description: "Требуемое право: audio. Описание звука передаётся в prompt или input. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/audio_generation"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/audio/processing:
+    post:
+      operationId: audio_processing
+      summary: Обработать аудио
+      description: "Требуемое право: audio. Исходное аудио передаётся через file_id или file_ids; вид обработки определяют модель и settings. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/audio_processing"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/audio/analysis:
+    post:
+      operationId: audio_analysis
+      summary: Проанализировать аудио
+      description: "Требуемое право: audio. Исходное аудио передаётся через file_id или file_ids; поддерживаемые settings определяются моделью. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/audio_analysis"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/audio/voices:
+    post:
+      operationId: voice_clone
+      summary: Создать голос по образцу
+      description: "Требуемое право: audio. Образец голоса передаётся через file_id или file_ids; доступность зависит от модели. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/voice_clone"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/audio/lyrics:
+    post:
+      operationId: lyrics
+      summary: Написать текст песни
+      description: "Требуемое право: audio. Тема или задание передаются в prompt или input. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/lyrics"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/ocr:
+    post:
+      operationId: ocr
+      summary: "Распознать текст в изображении или PDF"
+      description: "Требуемое право: text. Принимает изображение или PDF через file_id или file_ids. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ocr"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/translations:
+    post:
+      operationId: translation
+      summary: "Перевести текст или документ"
+      description: "Требуемое право: text. Принимает текст в prompt или input либо PDF через file_id или file_ids; варианты зависят от модели. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/translation"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/text/analysis:
+    post:
+      operationId: text_analysis
+      summary: "Проанализировать текст"
+      description: "Требуемое право: text. Задача анализа и поддерживаемые settings определяются выбранной моделью. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/text_analysis"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/images/analysis:
+    post:
+      operationId: image_analysis
+      summary: "Проанализировать изображения"
+      description: "Требуемое право: images. Исходные изображения передаются через file_id или file_ids. Количество и тип анализа зависят от модели. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/image_analysis"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/videos/ffmpeg:
+    post:
+      operationId: ffmpeg_process
+      summary: Обработать видео или аудио (FFmpeg)
+      description: "Требуемое право: files:write (для media_probe — files:read). Бесплатно: стоимость 0, без резерва и списания.
+        Обрабатывает файлы из хранилища владельца ключа на отдельных узлах рендера: анализ (media_probe), склейка (video_concat),
+        обрезка (video_trim), наложение озвучки и музыки (video_audio_mix), извлечение аудио (extract_audio), конвертация с пресетами
+        reels_1080x1920, hd_720p, fullhd_1080p, telegram_48mb, webm, audio_mp3 (media_convert) и вшитые субтитры SRT (burn_subtitles).
+        Пределы: исходные файлы вместе до 1 ГиБ, результат до 1 ГиБ (telegram_48mb — до 48 МиБ), до 30 минут, не больше 5 незавершённых
+        заданий на организацию и 100 тяжёлых в сутки. Место под результат проверяется до постановки в очередь. Результат хранится
+        7 дней (навсегда — POST /v1/files/{id}/keep) и читается через GET /v1/jobs/{id}: output.file_id, output.files[], для
+        media_probe — output.probe. Чужой или отсутствующий файл — 404 до создания задания."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повтор с тем же телом возвращает то же задание;
+            другое тело с тем же ключом — 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FfmpegRequest"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято в очередь
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: "Ошибка проверки, прав или лимита: ffmpeg_invalid_media, ffmpeg_input_too_large (413),
+            storage_quota_exceeded (409), ffmpeg_queue_full (429), ffmpeg_daily_limit (429), ffmpeg_disabled (503),
+            file_not_found (404), idempotency_conflict (409)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/videos/montages:
+    post:
+      operationId: video_montage
+      summary: Собрать ролик
+      description: "Требуемое право: video или files:write. Бесплатно: стоимость 0, без резерва и списания. Склеивает сцены из хранилища
+        владельца ключа в один MP4 в порядке scene_file_ids. Одинаковые по кодеку H.264/HEVC, размеру и частоте кадров
+        сцены склеиваются без перекодирования, остальные перекодируются в кадр первой сцены. Озвучка заменяет звук сцен и
+        обрезается по длине ролика; субтитры SRT добавляются отдельной дорожкой. Задание идёт в общую очередь FFmpeg
+        (POST /v1/videos/ffmpeg) с её пределами: до 20 сцен, вместе со звуком до 1 ГиБ, ролик до 30 минут, готовый файл
+        до 1 ГиБ, не больше 5 незавершённых заданий на организацию; результат хранится 7 дней. Чужой или отсутствующий файл — 404 до
+        создания задания. Результат читается через GET /v1/jobs/{id}: output.file_id и output.files[].durationSeconds."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повтор с тем же телом возвращает то же задание;
+            другое тело с тем же ключом — 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VideoMontageRequest"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято в очередь
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: "Ошибка проверки, прав или лимита: montage_too_many_scenes, montage_invalid_scene,
+            montage_invalid_voice, montage_invalid_subtitles, montage_input_too_large (413), montage_queue_full (429),
+            file_not_found (404), idempotency_conflict (409)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/videos/analysis:
+    post:
+      operationId: video_analysis
+      summary: "Проанализировать видео"
+      description: "Требуемое право: video. Исходное видео передаётся через file_id или file_ids; поддерживаемые settings определяются моделью. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/video_analysis"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/moderations:
+    post:
+      operationId: moderation
+      summary: "Проверить содержание текста"
+      description: "Требуемое право: text. Текст передаётся в prompt или input; параметры проверки определяются выбранной моделью. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/moderation"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/search:
+    post:
+      operationId: search
+      summary: "Выполнить поиск"
+      description: "Требуемое право: text. Поисковый запрос передаётся в prompt или input; поддерживаемые settings берутся из карточки модели. Асинхронный JSON-контракт Kvantora; не полная совместимость с OpenAI
+        media API. Результаты возвращаются в файлах. Единица и quantity берутся из опубликованного тарифа
+        каталога: request, image, character, page, file, document, second или minute. Оценка /v1/quotes
+        относится ко всему заданию. Неизвестная стоимость блокирует запуск до резерва. Входные файлы
+        принадлежат владельцу ключа и проходят проверку; параметры должны поддерживаться моделью."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Один стабильный ключ на логический запрос. Повторяйте с тем же телом и тем же
+            credential/endpoint. Новый ключ создаёт новый запрос.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/search"
+      responses:
+        "200":
+          description: Повтор уже завершённого задания
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "202":
+          description: Задание принято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/quotes:
+    post:
+      operationId: quoteMedia
+      summary: Рассчитать стоимость медиа
+      description: "Требуемое право: право выбранной операции. Оценка всего задания действует 30 секунд,
+        не создаёт резерв и не отправляет платный запрос. Единица и quantity исходного тарифа берутся
+        из каталога, а unit:request в ответе означает итоговую оценку задания. При неизвестной стоимости
+        запуск недоступен. Чтобы ограничить оценку резерва, перенесите estimated_cost_microrub
+        в max_cost_microrub задания."
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteRequest"
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quote"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs:
+    get:
+      operationId: listJobs
+      summary: Список своих заданий
+      description: "Требуемое право: jobs:read"
+      parameters:
+        - name: after
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Job"
+                  next_cursor:
+                    anyOf:
+                      - type: string
+                        format: uuid
+                      - type: "null"
+                required:
+                  - data
+                  - next_cursor
+                additionalProperties: false
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{id}:
+    get:
+      operationId: getJob
+      summary: Проверить задание
+      description: "Требуемое право: jobs:read"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/jobs/{id}/cancel:
+    post:
+      operationId: cancelJob
+      summary: Отменить до отправки
+      description: Право jobs:read. До отправки запроса модели резерв освобождается один раз. После отправки ответ 409; неизвестный
+        исход сохраняет резерв.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Отмена сохранена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/balance:
+    get:
+      operationId: getBalance
+      summary: Доступный и зарезервированный баланс
+      description: "Требуемое право: balance:read"
+      parameters: []
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Balance"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/usage:
+    get:
+      operationId: getUsage
+      summary: Подтверждённые расходы проекта
+      description: "Требуемое право: usage:read"
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 30
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Usage"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/files:
+    get:
+      operationId: listFiles
+      summary: Файлы владельца ключа
+      description: "Требуемое право: files:read. Новые сначала; storage оставляет только постоянные или только временные файлы."
+      parameters:
+        - name: storage
+          in: query
+          schema:
+            type: string
+            enum:
+              - temporary
+              - permanent
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+        - name: after
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/File"
+                  summary:
+                    $ref: "#/components/schemas/StorageQuota"
+                  next_cursor:
+                    anyOf:
+                      - type: string
+                        format: uuid
+                      - type: "null"
+                required:
+                  - data
+                  - summary
+                  - next_cursor
+                additionalProperties: false
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: beginUpload
+      summary: Создать приватную загрузку
+      description: "Требуемое право: files:write. Квота 10 000 000 000 байт на кабинет: у личного кабинета своя,
+        участники организации делят её квоту. PUT по выданной ссылке с точными заголовками; затем complete. Ссылка действует 300
+        секунд. storage=temporary (по умолчанию) хранит файл 7 дней, storage=permanent — пока его не удалят. До успешной проверки
+        MIME/размера/SHA-256/AV скачивание запрещено."
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadRequest"
+      responses:
+        "201":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Upload"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/files/quota:
+    get:
+      operationId: storageQuota
+      summary: Объём хранилища
+      description: "Требуемое право: files:read"
+      parameters: []
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageQuota"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/files/{id}/complete:
+    post:
+      operationId: completeUpload
+      summary: Проверить загруженный файл
+      description: Право files:write. Fail-closed при недоступном антивирусе. Повтор безопасен, готовый объект
+        нельзя перезаписать.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Файл готов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/File"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/files/{id}/keep:
+    post:
+      operationId: keepFile
+      summary: Сохранить файл навсегда
+      description: "Требуемое право: files:write. Временный файл (результат задания, загрузка) переходит в постоянное хранение без
+        копирования и скачивания. Повтор для постоянного файла возвращает его как есть. Файл памяти агента — invalid_retention_class,
+        файл прежнего хранилища — legacy_storage_object (скачайте и загрузите заново), истёкший — 410."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Файл хранится постоянно
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/File"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/files/{id}/download:
+    get:
+      operationId: downloadFile
+      summary: Получить ссылку на скачивание
+      description: "Требуемое право: files:read. Ссылка живёт expires_in секунд (по умолчанию 300, от 300 до 3600), но
+        не дольше оставшегося срока хранения файла. Чужой файл — 404."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: expires_in
+          in: query
+          required: false
+          description: Срок ссылки в секундах, например 3600 для внешнего монтажа.
+          schema:
+            type: integer
+            minimum: 300
+            maximum: 3600
+            default: 300
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Download"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/files/{id}/content:
+    get:
+      operationId: readFileBytes
+      summary: Прочитать проверенный файл
+      description: "Право files:read. Только владелец. Content-Disposition: attachment, Cache-Control: private,
+        no-store. До 50 МиБ."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Байты файла
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/files/{id}:
+    delete:
+      operationId: deleteFile
+      summary: Удалить свой файл
+      description: Право files:write. Квота освобождается после удаления объектов и истечения выданного разрешения
+        PUT. Повтор безопасен.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Удаление сохранено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  deleted:
+                    const: true
+                required:
+                  - id
+                  - deleted
+                additionalProperties: false
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/agents:
+    get:
+      operationId: listAgents
+      summary: Агенты, доступные сценарию
+      description: "Требуемое право: text. Только для ключей, выданных запуску сценария Kvantora Flow. Возвращает
+        опубликованные активные агенты проекта, которым разрешена модель ключа."
+      parameters: []
+      responses:
+        "200":
+          description: Список агентов
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                      required:
+                        - id
+                        - name
+                      additionalProperties: false
+                required:
+                  - items
+                additionalProperties: false
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/agent-runs:
+    post:
+      operationId: createAgentRun
+      summary: Запустить агента из сценария
+      description: "Требуемое право: text. Только изнутри запущенного сценария Kvantora Flow: нужны заголовки
+        X-Kvantora-Automation-Run и Idempotency-Key. Запуск асинхронный; результат читайте по resultUrl.
+        Повтор с тем же Idempotency-Key и тем же телом возвращает тот же запуск (200), другое тело с тем же
+        ключом — 409 idempotency_mismatch. Предел стоимости max_cost_microrub обязателен."
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          description: Один стабильный ключ на логический запуск агента.
+        - name: X-Kvantora-Automation-Run
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9_-]{1,128}$"
+          description: Идентификатор текущего запуска сценария. Без действующего запуска и ключа этого проекта —
+            403 automation_execution_required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentRunRequest"
+      responses:
+        "200":
+          description: Повтор уже принятого запуска
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentRun"
+        "202":
+          description: Запуск принят
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentRun"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/agent-runs/{runId}:
+    get:
+      operationId: getAgentRun
+      summary: Состояние запуска агента
+      description: "Требуемое право: text. Только изнутри запущенного сценария Kvantora Flow: нужен заголовок
+        X-Kvantora-Automation-Run. Запуск виден только ключу, который его создал."
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: X-Kvantora-Automation-Run
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Za-z0-9_-]{1,128}$"
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          description: Если указан, запуск ищется только среди созданных с этим ключом.
+      responses:
+        "200":
+          description: Состояние запуска
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentRunState"
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /mcp:
+    servers:
+      - url: https://mcp.kvantora.ai
+        description: Адрес MCP. На api.kvantora.ai этот путь не обслуживается.
+    post:
+      operationId: mcp
+      summary: MCP Streamable HTTP
+      description: "Stateless MCP через официальный SDK. Accept: application/json, text/event-stream. initialize,
+        notifications/initialized, tools/list, tools/call. GET и DELETE возвращают 405. mcp:read разрешает
+        чтение; mcp:invoke вместе с правом операции разрешает вызовы только через API Kvantora. Дневной бюджет
+        API-ключа общий. Два активных tool на организацию, четыре на процесс; превышение возвращает tool
+        isError/mcp_busy. Body до 64 КиБ, результат до 512 КиБ."
+      parameters:
+        - name: Accept
+          in: header
+          required: true
+          schema:
+            type: string
+            example: application/json, text/event-stream
+        - name: MCP-Protocol-Version
+          in: header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jsonrpc:
+                  const: "2.0"
+                id:
+                  oneOf:
+                    - type: string
+                    - type: integer
+                      minimum: 0
+                      maximum: 9007199254740991
+                method:
+                  type: string
+                params:
+                  type: object
+                  additionalProperties: true
+              required:
+                - jsonrpc
+                - method
+              additionalProperties: false
+      responses:
+        "200":
+          description: JSON-RPC результат
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "202":
+          description: Уведомление принято
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /mcp/status:
+    servers:
+      - url: https://mcp.kvantora.ai
+        description: Адрес MCP. На api.kvantora.ai этот путь не обслуживается.
+    get:
+      operationId: mcpStatus
+      summary: Статус MCP
+      description: "Требуемое право: mcp:read / mcp:invoke / scoped MCP token"
+      parameters: []
+      responses:
+        "200":
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available:
+                    type: boolean
+                  transport:
+                    const: streamable-http
+                  stateless:
+                    const: true
+                  scopes:
+                    type: array
+                    items:
+                      type: string
+                    description: Права ключа.
+                  automations:
+                    $ref: "#/components/schemas/McpFeatureStatus"
+                  agents:
+                    $ref: "#/components/schemas/McpFeatureStatus"
+                  tools:
+                    type: array
+                    items:
+                      type: string
+                  nextStep:
+                    type: string
+                    description: Подсказка, что делать дальше.
+                required:
+                  - available
+                  - transport
+                  - stateless
+                  - scopes
+                  - automations
+                  - agents
+                  - tools
+                  - nextStep
+                additionalProperties: false
+        default:
+          description: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном
+            исходе не следует считать отменённым.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    anthropicKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            request_id:
+              type: string
+            type:
+              type: string
+          required:
+            - code
+            - message
+          additionalProperties: true
+      required:
+        - error
+      additionalProperties: false
+    Billing:
+      type: object
+      properties:
+        status:
+          type: string
+          description: free — у бесплатного монтажа (video_montage), стоимость 0 и резерва нет.
+        estimated_cost_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        cost_microrub:
+          anyOf:
+            - type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            - type: "null"
+      required: []
+      additionalProperties: true
+    Pending:
+      type: object
+      description: Обработка или сверка ещё не завершена. Сохраняйте исходный Idempotency-Key и тело. Резерв
+        удерживается. Не создавайте новый запрос взамен этого. Ответ приходит с заголовком Retry-After 1.
+      properties:
+        id:
+          type: string
+          description: ID запроса, req_ и 32 шестнадцатеричных символа.
+        object:
+          const: request
+        status:
+          type: string
+          enum: [pending, needs_reconciliation]
+          description: "needs_reconciliation: исход неизвестен и уточняется."
+        replay:
+          const: true
+          description: Есть только у повтора с тем же ключом.
+      required: [id, object, status]
+      additionalProperties: true
+    McpFeatureStatus:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        available:
+          type: boolean
+        reason:
+          type: string
+      required: [enabled, available, reason]
+      additionalProperties: false
+    ToolCall:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 512
+        type:
+          const: function
+        function:
+          type: object
+          properties:
+            name:
+              type: string
+              pattern: ^[a-zA-Z0-9_-]{1,64}$
+            arguments:
+              type: string
+              maxLength: 100000
+          required:
+            - name
+            - arguments
+          additionalProperties: false
+      required:
+        - id
+        - type
+        - function
+      additionalProperties: false
+    ChatTextContent:
+      description: Строка или массив текстовых частей. Части склеиваются в одну строку до сохранения запроса;
+        резерв, отпечаток для повтора и запрос к модели такие же, как у той же строки. cache_control принимается и
+        не передаётся модели.
+      oneOf:
+        - type: string
+        - type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: object
+            properties:
+              type:
+                const: text
+              text:
+                type: string
+              cache_control:
+                type: object
+                properties:
+                  type:
+                    const: ephemeral
+                  ttl:
+                    type: string
+                    enum:
+                      - 5m
+                      - 1h
+                required:
+                  - type
+                additionalProperties: false
+            required:
+              - type
+              - text
+            additionalProperties: false
+    ChatMessage:
+      oneOf:
+        - type: object
+          description: Системные указания. Роль developer принимается как system.
+          properties:
+            role:
+              type: string
+              enum:
+                - system
+                - developer
+            content:
+              $ref: "#/components/schemas/ChatTextContent"
+            name:
+              type: string
+              minLength: 1
+              maxLength: 256
+          required:
+            - role
+            - content
+          additionalProperties: false
+        - type: object
+          properties:
+            role:
+              const: user
+            content:
+              type: string
+            name:
+              type: string
+              minLength: 1
+              maxLength: 256
+          required:
+            - role
+            - content
+          additionalProperties: false
+        - type: object
+          description: Сообщение пользователя с изображениями. Изображение — свой готовый файл из /v1/files (PNG,
+            JPEG или WebP до 10 МиБ); в сообщении до 9 частей, во всём запросе не более 32 изображений;
+            неподходящий тип или размер — 400 invalid_input_file, чужой или отсутствующий файл — 404 file_not_found,
+            ещё не прошедший проверку — 409 file_not_ready, с истёкшим сроком — 410 file_expired (все проверки
+            до резерва). Каждое изображение отправляется
+            модели и тарифицируется заново при каждом запросе; для резерва оно учитывается как 6 000 входных
+            токенов, итог — по фактическому расходу. Если модель не принимает изображения (chat_features.image_input
+            в каталоге), ответ 400 unsupported_parameter.
+          properties:
+            role:
+              const: user
+            content:
+              type: array
+              minItems: 1
+              maxItems: 9
+              items:
+                oneOf:
+                  - type: object
+                    properties:
+                      type:
+                        const: text
+                      text:
+                        type: string
+                        maxLength: 400000
+                    required:
+                      - type
+                      - text
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      type:
+                        const: image_url
+                      image_url:
+                        type: object
+                        properties:
+                          url:
+                            type: string
+                            pattern: "^(kvantora-file:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2})$"
+                            description: "Ссылка kvantora-file:<id файла> или data-URL data:image/png|jpeg|webp;base64,... (до 10 МиБ после
+                              декодирования, тип проверяется по содержимому). Data-URL сохраняется приватным файлом владельца ключа до резерва
+                              (квота, антивирус, срок хранения 7 дней); в сохранённом запросе остаётся ссылка kvantora-file. Ссылки https:// отклоняются
+                              с 400 invalid_input_file."
+                          detail:
+                            type: string
+                            enum:
+                              - auto
+                              - low
+                              - high
+                        required:
+                          - url
+                        additionalProperties: false
+                    required:
+                      - type
+                      - image_url
+                    additionalProperties: false
+            name:
+              type: string
+              minLength: 1
+              maxLength: 256
+          required:
+            - role
+            - content
+          additionalProperties: false
+        - type: object
+          properties:
+            role:
+              const: assistant
+            content:
+              anyOf:
+                - $ref: "#/components/schemas/ChatTextContent"
+                - type: "null"
+            name:
+              type: string
+              minLength: 1
+              maxLength: 256
+            tool_calls:
+              type: array
+              items:
+                $ref: "#/components/schemas/ToolCall"
+              minItems: 1
+              maxItems: 128
+          required:
+            - role
+            - content
+          additionalProperties: false
+        - type: object
+          properties:
+            role:
+              const: tool
+            content:
+              $ref: "#/components/schemas/ChatTextContent"
+            tool_call_id:
+              type: string
+              minLength: 1
+              maxLength: 512
+            name:
+              type: string
+              minLength: 1
+              maxLength: 256
+          required:
+            - role
+            - content
+            - tool_call_id
+          additionalProperties: false
+    FunctionParameters:
+      type: object
+      description: "JSON Schema без внешних ссылок, как её пишут Pydantic и Zod: корневой type object; типы
+        object/array/string/number/integer/boolean/null, type может быть списком (например [string, null]). Ключи
+        type, description и title (до 2000 символов), properties (до 200 в объекте), required (только объявленные
+        свойства), additionalProperties (boolean или схема), items, enum (до 100 примитивов), const, default,
+        format, pattern, minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength, minItems,
+        maxItems, uniqueItems, nullable, anyOf, oneOf, allOf. Только в корне: $defs и $schema (адрес
+        json-schema.org). $ref — только вида #/$defs/<имя> на объявленное определение. Глубина до 10. Все схемы
+        запроса вместе (функции и response_format) — до 256 КиБ. Другие ключи, внешние ссылки и $id
+        отклоняются с 400 до резерва."
+      required:
+        - type
+      properties:
+        type:
+          const: object
+      additionalProperties: true
+    FunctionTool:
+      type: object
+      properties:
+        type:
+          const: function
+        function:
+          type: object
+          properties:
+            name:
+              type: string
+              pattern: ^[a-zA-Z0-9_-]{1,64}$
+            description:
+              type: string
+              maxLength: 2000
+            parameters:
+              $ref: "#/components/schemas/FunctionParameters"
+            strict:
+              type: boolean
+              description: Передаётся модели.
+          required:
+            - name
+            - parameters
+          additionalProperties: false
+      required:
+        - type
+        - function
+      additionalProperties: false
+    ChatRequest:
+      type: object
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+          minItems: 1
+          maxItems: 1000
+        max_tokens:
+          type: integer
+          minimum: 1
+          default: 2048
+          description: Предел ответа в токенах. Не больше предела вывода модели (max_output в каталоге; 32768, если
+            предел не опубликован), иначе 400 validation_error до резерва. Без поля действует 2048, и резерв
+            считается от 2048.
+        max_completion_tokens:
+          type: integer
+          minimum: 1
+          description: Синоним max_tokens для клиентов OpenAI SDK, с тем же пределом. Если переданы оба поля с разными
+            значениями, запрос отклоняется с 400 invalid_request; одинаковые значения считаются одним пределом.
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+        stream:
+          type: boolean
+          default: false
+        stream_options:
+          type: object
+          properties:
+            include_usage:
+              type: boolean
+          additionalProperties: false
+          description: Принимается для совместимости с OpenAI SDK. Итог (usage и billing) всегда приходит в последнем
+            чанке потока, независимо от include_usage; параметр ничего не меняет.
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/FunctionTool"
+          minItems: 1
+          maxItems: 128
+        tool_choice:
+          oneOf:
+            - type: string
+              enum:
+                - auto
+                - none
+                - required
+            - type: object
+              properties:
+                type:
+                  const: function
+                function:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                  required:
+                    - name
+                  additionalProperties: false
+              required:
+                - type
+                - function
+              additionalProperties: false
+        response_format:
+          oneOf:
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - text
+                    - json_object
+              required:
+                - type
+              additionalProperties: false
+            - type: object
+              description: Структурированный вывод по схеме. Принимается, если маршрут модели объявляет
+                структурированный вывод, иначе 400 unsupported_parameter до резерва. Схема проверяется по правилам
+                FunctionParameters, входит в общий предел 256 КиБ схем запроса и передаётся модели без изменений.
+              properties:
+                type:
+                  const: json_schema
+                json_schema:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      pattern: ^[a-zA-Z0-9_-]{1,64}$
+                    description:
+                      type: string
+                      maxLength: 2000
+                    schema:
+                      $ref: "#/components/schemas/FunctionParameters"
+                    strict:
+                      type: boolean
+                  required:
+                    - name
+                  additionalProperties: false
+              required:
+                - type
+                - json_schema
+              additionalProperties: false
+        top_p:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Передаётся модели.
+        stop:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+              minItems: 1
+              maxItems: 4
+          description: До четырёх последовательностей остановки. Передаётся модели.
+        seed:
+          type: integer
+          description: Передаётся модели; повторяемость ответа зависит от модели.
+        presence_penalty:
+          type: number
+          minimum: -2
+          maximum: 2
+          description: Передаётся модели.
+        frequency_penalty:
+          type: number
+          minimum: -2
+          maximum: 2
+          description: Передаётся модели.
+        logprobs:
+          type: boolean
+          description: Передаётся модели, но ответ Kvantora пока не содержит logprobs.
+        top_logprobs:
+          type: integer
+          minimum: 0
+          maximum: 20
+          description: Передаётся модели, но ответ Kvantora пока не содержит logprobs.
+        parallel_tool_calls:
+          type: boolean
+          description: Передаётся модели.
+        n:
+          type: integer
+          const: 1
+          description: Kvantora возвращает один вариант ответа на запрос. n=1 принимается и не передаётся модели,
+            n больше 1 — 400 unsupported_parameter.
+        user:
+          type: string
+          description: Принимается для совместимости и не передаётся модели; на цену не влияет.
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+          description: Принимается для совместимости и не передаётся модели; на цену не влияет.
+        store:
+          type: boolean
+          description: Принимается для совместимости и не передаётся модели; Kvantora не хранит ответы для OpenAI
+            Evals или дистилляции.
+        service_tier:
+          type: string
+          description: Принимается для совместимости и не передаётся модели; на цену не влияет.
+        logit_bias:
+          type: object
+          additionalProperties:
+            type: number
+            minimum: -100
+            maximum: 100
+          description: Принимается для совместимости и не передаётся модели. Ключи — номера токенов.
+        reasoning_effort:
+          type: string
+          enum:
+            - none
+            - minimal
+            - low
+            - medium
+            - high
+            - xhigh
+            - max
+          description: Уровень рассуждений. Принимается, только если выбранная модель его поддерживает; иначе 400
+            unsupported_parameter.
+        reasoning:
+          type: object
+          properties:
+            max_tokens:
+              type: integer
+              minimum: 1
+              maximum: 32768
+          required:
+            - max_tokens
+          additionalProperties: false
+          description: Предел токенов рассуждения. Может только уменьшить серверный предел (4096), большее значение
+            не действует; резерв всегда считается от серверного предела. Применяется у моделей, для которых поставщик
+            публикует бюджет рассуждений; у остальных игнорируется. Нельзя передавать вместе с reasoning_effort.
+        max_cost_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Максимальная разрешённая оценка резерва в микрорублях. Если оценка выше, запрос отклоняется
+            с 409 quote_exceeds_limit до резервирования.
+      required:
+        - model
+        - messages
+      additionalProperties: false
+      description: Имена функций уникальны. tool_choice с именем должен ссылаться на объявленную функцию.
+        content:null у assistant допустим только вместе с tool_calls. null в необязательных полях OpenAI (top_p,
+        stop, seed, штрафы, logprobs, top_logprobs, parallel_tool_calls, n, user, metadata, store, service_tier,
+        logit_bias) равен отсутствию поля. Поля user, metadata, store, service_tier, logit_bias и n=1 не передаются
+        модели и не входят в отпечаток запроса для повтора по Idempotency-Key; остальные принятые поля входят.
+        Hosted tools и неизвестные поля отклоняются до резервирования с 400 validation_error, текст называет поле.
+    ResponsesRequest:
+      type: object
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+        input:
+          oneOf:
+            - type: string
+              minLength: 1
+            - type: array
+              items:
+                type: object
+                properties:
+                  type:
+                    const: message
+                  role:
+                    type: string
+                    enum:
+                      - system
+                      - developer
+                      - user
+                      - assistant
+                  content:
+                    oneOf:
+                      - type: string
+                      - type: array
+                        items:
+                          type: object
+                          properties:
+                            type:
+                              const: input_text
+                            text:
+                              type: string
+                          required:
+                            - type
+                            - text
+                          additionalProperties: false
+                        minItems: 1
+                required:
+                  - role
+                  - content
+                additionalProperties: false
+              minItems: 1
+              maxItems: 1000
+        instructions:
+          type: string
+        max_output_tokens:
+          type: integer
+          minimum: 1
+          maximum: 32768
+          default: 2048
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+        stream:
+          const: false
+          default: false
+        store:
+          const: false
+          default: false
+      required:
+        - model
+        - input
+      additionalProperties: false
+    MessagesRequest:
+      type: object
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+        messages:
+          type: array
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+                enum:
+                  - user
+                  - assistant
+              content:
+                oneOf:
+                  - type: string
+                  - type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          const: text
+                        text:
+                          type: string
+                      required:
+                        - type
+                        - text
+                      additionalProperties: false
+                    minItems: 1
+            required:
+              - role
+              - content
+            additionalProperties: false
+          minItems: 1
+          maxItems: 1000
+        system:
+          type: string
+        max_tokens:
+          type: integer
+          minimum: 1
+          maximum: 32768
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 1
+        stream:
+          const: false
+          default: false
+      required:
+        - model
+        - messages
+        - max_tokens
+      additionalProperties: false
+    EmbeddingsRequest:
+      type: object
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+        input:
+          oneOf:
+            - type: string
+              minLength: 1
+              maxLength: 8192
+            - type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 8192
+              minItems: 1
+              maxItems: 16
+        encoding_format:
+          type: string
+          enum:
+            - float
+            - base64
+          default: float
+        dimensions:
+          type: integer
+          minimum: 1
+          maximum: 4096
+        max_cost_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Максимальная разрешённая оценка резерва в микрорублях. Если оценка выше, запрос отклоняется
+            с 409 quote_exceeds_limit до резервирования.
+      required:
+        - model
+        - input
+      additionalProperties: false
+    TokenUsage:
+      type: object
+      properties:
+        prompt_tokens:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        completion_tokens:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        total_tokens:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        cached_tokens:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        cost_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required: []
+      additionalProperties: true
+    ChatCompletion:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          const: chat.completion
+        model:
+          type: string
+        created:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        choices:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+              message:
+                type: object
+                properties:
+                  role:
+                    const: assistant
+                  content:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  reasoning:
+                    type: string
+                    description: Рассуждения модели, если она их отдала. Не сохраняются и не возвращаются при повторе по Idempotency-Key.
+                  tool_calls:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ToolCall"
+                required:
+                  - role
+                additionalProperties: true
+              finish_reason:
+                anyOf:
+                  - type: string
+                  - type: "null"
+            required:
+              - index
+              - message
+              - finish_reason
+            additionalProperties: false
+        usage:
+          $ref: "#/components/schemas/TokenUsage"
+        billing:
+          $ref: "#/components/schemas/Billing"
+        replay:
+          type: boolean
+      required:
+        - id
+        - object
+        - model
+        - choices
+        - usage
+      additionalProperties: true
+    Response:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          const: response
+        model:
+          type: string
+        status:
+          type: string
+          enum:
+            - completed
+            - incomplete
+        output:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        usage:
+          type: object
+          additionalProperties: true
+        billing:
+          $ref: "#/components/schemas/Billing"
+        store:
+          const: false
+      required:
+        - id
+        - object
+        - model
+        - status
+        - output
+        - usage
+      additionalProperties: true
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          const: message
+        role:
+          const: assistant
+        model:
+          type: string
+        content:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                const: text
+              text:
+                type: string
+            required:
+              - type
+              - text
+            additionalProperties: false
+        stop_reason:
+          type: string
+          enum:
+            - end_turn
+            - max_tokens
+        usage:
+          type: object
+          additionalProperties: true
+        billing:
+          $ref: "#/components/schemas/Billing"
+      required:
+        - id
+        - type
+        - role
+        - content
+        - usage
+      additionalProperties: true
+    Embeddings:
+      type: object
+      properties:
+        object:
+          const: list
+        model:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              object:
+                const: embedding
+              index:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+              embedding:
+                oneOf:
+                  - type: array
+                    items:
+                      type: number
+                  - type: string
+                    contentEncoding: base64
+            required:
+              - object
+              - index
+              - embedding
+            additionalProperties: false
+        usage:
+          type: object
+          additionalProperties: true
+        billing:
+          $ref: "#/components/schemas/Billing"
+        id:
+          type: string
+      required:
+        - object
+        - model
+        - data
+        - usage
+      additionalProperties: true
+    RetailPrice:
+      type: object
+      description: Цена в микрорублях за quantity единиц unit. Условия применения тарифа указаны в condition; для медиа итоговую оценку задания возвращает /v1/quotes. Если у операции несколько счётчиков, каждый приходит отдельной ценой со своим component. У тарифа с ценой по объёму контекста condition содержит context_min_tokens и context_max_tokens (-1 — без верхней границы).
+      properties:
+        operation:
+          type: string
+        component:
+          type: string
+          description: Что оплачивается. Для текста — input, output, cached_input и per_request (цена за запрос). Для операций с собственными счётчиками — prompt_tokens, completion_tokens, cached_tokens, cache_write_tokens, input_audio_tokens, output_audio_tokens, input_image_tokens, output_image_tokens, input_video_tokens, output_video_tokens, input_document_tokens, input_characters, audio_input_seconds, search_units, page, image_input, image_generation, video_generation. Старое значение media обозначает цену за единицу медиа.
+        quote_required:
+          const: true
+          description: Цена зависит от настроек запроса и не сводится к одной ставке — итог называет только оценка /v1/quotes до запуска. Справочный ориентир — в reference.
+        reference:
+          type: object
+          additionalProperties: true
+          description: Справочный ориентир цены при quote_required; не фиксирует стоимость запроса.
+        free_quantity:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Сколько единиц этого счётчика входит в запрос бесплатно.
+        amount_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        unit:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        status:
+          const: published
+        currency:
+          const: RUB
+        condition:
+          type: object
+          additionalProperties: true
+        effective_from:
+          type: string
+          format: date-time
+        effective_to:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        observed_at:
+          type: string
+          format: date-time
+      required:
+        - operation
+        - component
+        - amount_microrub
+        - unit
+        - quantity
+        - status
+        - currency
+      additionalProperties: false
+    OperationAvailability:
+      type: object
+      properties:
+        operation:
+          type: string
+        enabled:
+          type: boolean
+        regions_restricted:
+          type: boolean
+          description: true, если каждый маршрут, которым операцию можно запустить сейчас, обслуживает только часть стран; запрос из другой страны получит 503 model_unavailable. Модель при этом остаётся в каталоге. В старых ответах поле может отсутствовать.
+        public_status:
+          type: string
+          enum: [available, checking, unstable, soon, temporarily_unavailable, removed]
+          description: Статус конкретной операции. При checking операция разрешена к запуску и ждёт свежего подтверждённого ответа. При unstable операция продаётся, но у каждого доступного маршрута за последние 7 дней больше 20 % наших попыток завершились отказом поставщика (не меньше 10 учтённых попыток). В старых ответах поле может отсутствовать.
+        last_success_at:
+          type: [string, "null"]
+          format: date-time
+          description: Время последнего свежего подтверждённого ответа по этой операции от маршрута, доступного к запуску. Значение null означает, что свежего ответа нет. Поле возвращается при наличии доступного маршрута, для которого отслеживаются ответы по операциям.
+        api_path:
+          anyOf:
+            - type: string
+            - type: "null"
+        studio_supported:
+          type: boolean
+        core:
+          type: string
+          enum:
+            - implemented
+            - unsupported
+            - unknown
+        inventory:
+          type: string
+          enum:
+            - observed
+            - missing
+        local:
+          type: string
+          enum:
+            - PASS
+            - FAIL
+            - NOT_RUN
+        live:
+          type: string
+          enum:
+            - PASS
+            - FAIL
+            - NOT_RUN
+        commercial:
+          type: string
+          enum:
+            - on
+            - off
+        technical_eligible:
+          type: boolean
+        source:
+          type: object
+          properties:
+            facts_complete:
+              type: boolean
+            price_complete:
+              type: boolean
+            evidence_at:
+              anyOf:
+                - type: string
+                  format: date-time
+                - type: "null"
+          required:
+            - facts_complete
+            - price_complete
+            - evidence_at
+          additionalProperties: false
+        supported_parameters:
+          type: array
+          items:
+            type: string
+      required:
+        - operation
+        - enabled
+        - api_path
+        - studio_supported
+        - core
+        - inventory
+        - local
+        - live
+        - commercial
+        - source
+        - supported_parameters
+      additionalProperties: false
+    CanonicalModel:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Публичный API ID; совпадает с public_api_id.
+        object:
+          const: model
+        owned_by:
+          type: string
+        canonical_id:
+          type: string
+          description: Идентичность модели в Kvantora; совпадает с public_api_id. Если прежний внутренний идентификатор отличался, он приходит в legacy_canonical_id и по-прежнему принимается в model.
+        legacy_canonical_id:
+          type: string
+          description: Прежний идентификатор модели. Есть только у моделей, чей публичный ID отличается от первоначального; в model можно передавать и его.
+        slug:
+          type: string
+        display_name:
+          type: string
+        developer:
+          type: string
+        primary_category:
+          type: string
+          enum: [text, reasoning, multimodal, embeddings, rerank, decisions, moderation, image_generation, image_editing, image_analysis, text_to_speech, speech_to_text, audio_generation, music, video_generation, video_analysis, ocr, translation, text_analysis, search, three_d, other]
+          description: Основная задача модели; по ней работает фильтр group.
+        categories:
+          type: array
+          items:
+            type: string
+            enum: [text, reasoning, multimodal, embeddings, rerank, decisions, moderation, image_generation, image_editing, image_analysis, text_to_speech, speech_to_text, audio_generation, music, video_generation, video_analysis, ocr, translation, text_analysis, search, three_d, other]
+          description: Все категории задач модели; по ним работает фильтр category.
+        chat_features:
+          anyOf:
+            - type: object
+              properties:
+                reasoning_efforts:
+                  type: array
+                  items:
+                    type: string
+                    enum: [none, minimal, low, medium, high, xhigh, max]
+                  description: Уровни reasoning_effort от низкого к высокому (объединение по всем рабочим маршрутам модели). Пустой список означает, что модель не рассуждает либо рассуждает без выбора уровня (смотрите capabilities.reasoning); во втором случае принимается любой уровень, обычно medium.
+                image_input:
+                  type: boolean
+                  description: Принимает ли текстовый маршрут модели изображения в сообщениях пользователя.
+              required: [reasoning_efforts, image_input]
+              additionalProperties: false
+            - type: "null"
+          description: Что можно передать в /v1/chat/completions. null — у модели нет текстовой операции.
+        lifecycle:
+          type: object
+          properties:
+            state:
+              type: string
+              enum: [active, removed]
+            removed_at:
+              anyOf:
+                - type: string
+                  format: date-time
+                - type: "null"
+          required: [state, removed_at]
+          additionalProperties: false
+          description: Модель, снятую поставщиком с каталога, публичный каталог помечает state=removed. /v1/models такие модели не возвращает, поэтому в его ответе state всегда active.
+        health:
+          anyOf:
+            - type: object
+              additionalProperties: true
+              description: "Доступность модели по запросам Kvantora. success_rate и success_rate_24h: процент доставленных ответов за последние 24 часа (availability_source: own) или null, если запросов меньше десяти; own: число попыток и ответов. success_rate_72h сейчас всегда null, daily всегда пустой массив. Средняя скорость (avg_tps, avg_ttft_ms) и индексы качества, опубликованные поставщиком (benchmarks). Это показатель прошлых запросов, а не гарантия следующего."
+            - type: "null"
+        description_ru:
+          type: string
+        description_full_ru:
+          type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        operations:
+          type: array
+          items:
+            type: string
+        capabilities:
+          type: object
+          additionalProperties:
+            type: boolean
+        public_status:
+          type: string
+          enum:
+            - available
+            - checking
+            - unstable
+            - soon
+            - temporarily_unavailable
+          description: Статус основной задачи модели. При checking запуск доступен, а свежего подтверждённого ответа по основной задаче пока нет. При unstable запуск доступен, но за последние 7 дней больше 20 % запросов к основной задаче завершились отказом поставщика; долю успешных показывает availability.stability_7d. Для конкретной операции смотрите availability.operations.
+        pricing:
+          type: object
+          additionalProperties: true
+        prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetailPrice"
+        promotion:
+          type: object
+          description: Акция по модели. Поле есть, только пока действует скидка; prices и оценка запроса уже учитывают её. Без акции поля нет.
+          properties:
+            off_percent:
+              type: number
+              description: Размер скидки в процентах.
+            ends_at:
+              type:
+                - string
+                - "null"
+              format: date-time
+              description: Когда скидка заканчивается. null — срок не объявлен.
+          required: [off_percent, ends_at]
+        availability:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            stability_7d:
+              type: object
+              description: Наши запросы к модели за последние 7 дней по московскому времени. Ошибки клиента (неверный параметр, отмена) не учитываются.
+              properties:
+                attempts:
+                  type: integer
+                  minimum: 0
+                success_rate:
+                  type: [number, "null"]
+                  description: Доля успешных ответов в процентах. null, пока учтённых запросов меньше 10.
+              required: [attempts, success_rate]
+            operations:
+              type: array
+              items:
+                $ref: "#/components/schemas/OperationAvailability"
+          required:
+            - enabled
+            - operations
+          additionalProperties: true
+        public_api_id:
+          type: string
+          description: Копируйте это значение в model.
+        api_aliases:
+          type: array
+          items:
+            type: string
+          description: Опубликованные aliases той же canonical-модели.
+        dates:
+          type: object
+          properties:
+            release:
+              type:
+                - object
+                - "null"
+              properties:
+                value:
+                  type: string
+                precision:
+                  type: string
+                  enum:
+                    - month
+                    - day
+                    - timestamp
+                provenance:
+                  const: supplier_declared_release
+              required:
+                - value
+                - precision
+                - provenance
+              additionalProperties: false
+            supplier_added:
+              type:
+                - object
+                - "null"
+              properties:
+                value:
+                  type: string
+                precision:
+                  type: string
+                  enum:
+                    - month
+                    - day
+                    - timestamp
+                provenance:
+                  const: supplier_added
+              required:
+                - value
+                - precision
+                - provenance
+              additionalProperties: false
+          required:
+            - release
+            - supplier_added
+          additionalProperties: false
+      required:
+        - id
+        - canonical_id
+        - display_name
+        - developer
+        - operations
+        - prices
+        - availability
+      additionalProperties: true
+    ModelList:
+      type: object
+      properties:
+        object:
+          const: list
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CanonicalModel"
+        facets:
+          type: object
+          description: Счётчики по текущему каталогу без учёта фильтров запроса. Нужны для построения фильтров.
+          properties:
+            vendors:
+              type: array
+              items:
+                type: object
+                properties:
+                  value:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                required: [value, count]
+            categories:
+              type: array
+              description: Категории задач с числом моделей; пустые категории отсутствуют.
+              items:
+                type: object
+                properties:
+                  value:
+                    type: string
+                  label:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                required: [value, label, count]
+            groups:
+              type: array
+              description: Разделы каталога (параметр group) с числом моделей по основной задаче.
+              items:
+                type: object
+                properties:
+                  value:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                required: [value, count]
+            operations:
+              type: array
+              description: Операции, доступные хотя бы у одной модели каталога.
+              items:
+                type: object
+                properties:
+                  value:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                required: [value, count]
+            removed:
+              type: integer
+              minimum: 0
+              description: Сколько моделей поставщик снял с каталога. В /v1/models они не возвращаются.
+          additionalProperties: true
+        as_of:
+          type: string
+          format: date-time
+          description: Момент, на который собран снимок каталога.
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              minimum: 1
+              maximum: 9007199254740991
+            page_size:
+              type: integer
+              minimum: 1
+              maximum: 9007199254740991
+            total:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            total_pages:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+          required:
+            - page
+            - page_size
+            - total
+            - total_pages
+          additionalProperties: false
+      required:
+        - object
+        - data
+        - pagination
+      additionalProperties: true
+    File:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        status:
+          type: string
+          enum:
+            - quarantined
+            - scanning
+            - ready
+            - rejected
+            - expired
+            - processing
+            - failed
+        retentionClass:
+          type: string
+          enum:
+            - studio
+            - permanent
+            - agent_memory
+          description: studio — временный файл (7 дней), permanent — постоянный, agent_memory — память агента.
+        retentionUntil:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - mimeType
+        - sizeBytes
+        - status
+        - retentionUntil
+        - createdAt
+      additionalProperties: false
+    StorageQuota:
+      type: object
+      properties:
+        quotaBytes:
+          const: 10000000000
+        usedBytes:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        reservedBytes:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        fileCount:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+        - quotaBytes
+        - usedBytes
+        - reservedBytes
+        - fileCount
+      additionalProperties: false
+    UploadRequest:
+      type: object
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 180
+        mime_type:
+          type: string
+          enum:
+            - image/png
+            - image/jpeg
+            - image/webp
+            - audio/wav
+            - audio/x-wav
+            - audio/mpeg
+            - audio/ogg
+            - audio/opus
+            - audio/flac
+            - audio/aac
+            - audio/mp4
+            - audio/webm
+            - video/mp4
+            - video/webm
+            - model/gltf-binary
+            - application/x-safetensors
+            - application/pdf
+            - text/plain
+            - text/markdown
+            - text/csv
+            - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+            - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+        size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 52428800
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        storage:
+          type: string
+          enum:
+            - temporary
+            - permanent
+          default: temporary
+          description: temporary — 7 дней, permanent — пока файл не удалят.
+      required:
+        - filename
+        - mime_type
+        - size_bytes
+        - sha256
+      additionalProperties: false
+    Upload:
+      type: object
+      properties:
+        file:
+          $ref: "#/components/schemas/File"
+        upload:
+          type: object
+          properties:
+            url:
+              type: string
+              format: uri
+            method:
+              const: PUT
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+            expiresAt:
+              type: string
+              format: date-time
+          required:
+            - url
+            - method
+            - headers
+            - expiresAt
+          additionalProperties: false
+      required:
+        - file
+        - upload
+      additionalProperties: false
+    Download:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        file:
+          $ref: "#/components/schemas/File"
+      required:
+        - url
+        - expiresAt
+        - file
+      additionalProperties: false
+    JobResultFile:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        mimeType: {type: string}
+        sizeBytes: {type: integer, minimum: 0}
+        durationSeconds: {type: number, minimum: 0, description: Длительность готового ролика (только video_montage).}
+      required: [id, name, mimeType, sizeBytes]
+      additionalProperties: false
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        object:
+          const: generation.job
+        model:
+          description: null у монтажа (video_montage), который выполняет сама Kvantora без модели.
+          anyOf:
+            - type: string
+            - type: "null"
+        operation:
+          anyOf:
+            - $ref: "#/components/schemas/MediaOperation"
+            - const: video_montage
+        status:
+          type: string
+          enum:
+            - queued
+            - running
+            - storing
+            - succeeded
+            - cancelled
+            - failed
+            - unknown
+        mock:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        output:
+          anyOf:
+            - type: object
+              properties:
+                file_id:
+                  type: string
+                  format: uuid
+                files:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/JobResultFile"
+                  description: Файлы результата, включая текстовые файлы или PDF, если это поддерживается операцией.
+              required:
+                - file_id
+                - files
+              additionalProperties: false
+            - type: "null"
+        error:
+          anyOf:
+            - type: object
+              properties:
+                code:
+                  type: string
+              required:
+                - code
+              additionalProperties: false
+            - type: "null"
+        recovery:
+          description: >
+            Есть, пока платформа восстанавливает результат, который уже вернула модель, но который ещё не дошёл до вас.
+            Платная генерация повторно не отправляется. Если к deadline_at результат не получен, деньги возвращаются
+            автоматически, а задание получает status failed и error.code result_not_delivered.
+          anyOf:
+            - type: object
+              properties:
+                status:
+                  const: recovering
+                message:
+                  type: string
+                attempts:
+                  type: integer
+                  minimum: 1
+                next_attempt_at:
+                  type: string
+                  format: date-time
+                deadline_at:
+                  type: string
+                  format: date-time
+              required:
+                - status
+                - message
+                - attempts
+                - next_attempt_at
+                - deadline_at
+              additionalProperties: false
+            - type: "null"
+        billing:
+          $ref: "#/components/schemas/Billing"
+      required:
+        - id
+        - object
+        - model
+        - operation
+        - status
+        - mock
+        - created_at
+        - updated_at
+        - output
+        - error
+        - billing
+      additionalProperties: false
+    MediaOperation:
+      type: string
+      enum: [image_generation, image_editing, video_generation, three_d, music, audio_generation, text_to_speech, speech_to_text, audio_processing, audio_analysis, voice_clone, lyrics, ocr, translation, text_analysis, image_analysis, video_analysis, moderation, search]
+    MediaInput:
+      type: object
+      description: >
+        Общие входные поля задания. Передайте текст в prompt или input и/или собственные файлы.
+        prompt и input взаимоисключающие даже при пустом значении; file_id и file_ids также
+        взаимоисключающие. Текст обрезается по краям. Для выбранной модели проверяются типы и
+        количество файлов, обязательный текст и поддерживаемые настройки до резервирования.
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Публичный ID модели из каталога.
+        max_cost_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Максимальная разрешённая оценка резерва в микрорублях.
+        prompt:
+          type: string
+          maxLength: 32000
+          description: Текст запроса; не передавайте одновременно с input.
+        input:
+          type: string
+          maxLength: 32000
+          description: Текст запроса; не передавайте одновременно с prompt.
+        file_id:
+          type: string
+          format: uuid
+          description: ID собственного файла, завершившего загрузку и проверку.
+        file_ids:
+          type: array
+          minItems: 1
+          maxItems: 16
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+          description: ID собственных файлов без повторов. Допустимое количество зависит от модели.
+        n:
+          type: integer
+          minimum: 1
+          maximum: 16
+          description: Количество изображений при генерации или редактировании, если модель это поддерживает. Проверяется по ограничениям модели.
+        settings:
+          type: object
+          description: Только поддерживаемые моделью настройки из каталога; неизвестные настройки отклоняются до резерва.
+          propertyNames:
+            type: string
+            pattern: '^[a-zA-Z][a-zA-Z0-9_]{0,79}$'
+          additionalProperties:
+            oneOf:
+              - type: string
+                maxLength: 4000
+              - type: number
+              - type: boolean
+              - type: array
+                maxItems: 32
+                items:
+                  type: string
+                  maxLength: 200
+      required: [model]
+      allOf:
+        - not:
+            required: [prompt, input]
+        - not:
+            required: [file_id, file_ids]
+        - anyOf:
+            - required: [prompt]
+              properties:
+                prompt: {minLength: 1}
+            - required: [input]
+              properties:
+                input: {minLength: 1}
+            - required: [file_id]
+            - required: [file_ids]
+    MediaRequest:
+      allOf:
+        - $ref: "#/components/schemas/MediaInput"
+      unevaluatedProperties: false
+    MediaFileRequest:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+        - anyOf:
+            - required: [file_id]
+            - required: [file_ids]
+    image_generation:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model":"<public_api_id>","prompt":"Кот в космосе, акварель"}
+    image_editing:
+      allOf:
+        - $ref: "#/components/schemas/MediaFileRequest"
+      example: {"model":"<public_api_id>","prompt":"Сделай фон светлее","file_id":"3fa85f64-5717-4562-b3fc-2c963f66afa6"}
+    video_generation:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model":"<public_api_id>","prompt":"Облака над горами"}
+    text_to_speech:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model":"<public_api_id>","input":"Привет"}
+    speech_to_text:
+      allOf:
+        - $ref: "#/components/schemas/MediaFileRequest"
+        - properties:
+            file_ids:
+              maxItems: 1
+      example: {"model":"<public_api_id>","file_id":"3fa85f64-5717-4562-b3fc-2c963f66afa6"}
+    ocr:
+      allOf:
+        - $ref: "#/components/schemas/MediaFileRequest"
+      example: {"model":"<public_api_id>","file_id":"3fa85f64-5717-4562-b3fc-2c963f66afa6"}
+    translation:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model":"<public_api_id>","input":"Hello","settings":{}}
+    text_analysis:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model":"<public_api_id>","input":"Текст для анализа"}
+    image_analysis:
+      allOf:
+        - $ref: "#/components/schemas/MediaFileRequest"
+      example: {"model":"<public_api_id>","file_id":"3fa85f64-5717-4562-b3fc-2c963f66afa6"}
+    FfmpegRequest:
+      type: object
+      required: [operation]
+      description: "operation выбирает набор полей; лишние поля отклоняются. Все файлы — номера (UUID) из хранилища владельца ключа."
+      properties:
+        operation:
+          type: string
+          enum: [media_probe, video_concat, video_trim, video_audio_mix, extract_audio, media_convert, burn_subtitles]
+        file_id: { type: string, format: uuid, description: "media_probe, video_trim, extract_audio, media_convert, burn_subtitles" }
+        file_ids: { type: array, minItems: 2, maxItems: 20, items: { type: string, format: uuid }, description: "video_concat: ролики по порядку" }
+        start_seconds: { type: number, minimum: 0, maximum: 7200, description: "video_trim, по умолчанию 0" }
+        duration_seconds: { type: number, exclusiveMinimum: 0, maximum: 7200, description: "video_trim: длительность или end_seconds, не оба" }
+        end_seconds: { type: number, exclusiveMinimum: 0, maximum: 7200 }
+        precise: { type: boolean, description: "video_trim: true — точно до кадра с перекодированием; false — без перекодирования" }
+        video_file_id: { type: string, format: uuid, description: "video_audio_mix" }
+        voice_file_id: { type: string, format: uuid, description: "video_audio_mix: озвучка (нужна она или музыка)" }
+        music_file_id: { type: string, format: uuid, description: "video_audio_mix: музыка повторяется на всю длину" }
+        voice_volume: { type: number, minimum: 0, maximum: 2, description: "по умолчанию 1" }
+        music_volume: { type: number, minimum: 0, maximum: 2, description: "по умолчанию 0.25" }
+        original_volume: { type: number, minimum: 0, maximum: 2, description: "звук самого видео, по умолчанию 0" }
+        ducking: { type: boolean, description: "приглушать музыку под голос, по умолчанию true" }
+        format: { type: string, enum: [mp3, m4a, wav], description: "extract_audio" }
+        preset: { type: string, enum: [reels_1080x1920, hd_720p, fullhd_1080p, telegram_48mb, webm, audio_mp3], description: "media_convert" }
+        fit: { type: string, enum: [crop, pad], description: "media_convert reels_1080x1920: обрезать края или добавить поля" }
+        fps: { type: integer, enum: [24, 25, 30, 50, 60] }
+        speed: { type: number, minimum: 0.5, maximum: 2, description: "media_convert, по умолчанию 1" }
+        subtitles_srt: { type: string, maxLength: 262144, description: "burn_subtitles: текст SRT с таймкодами" }
+        font_size: { type: string, enum: [small, medium, large] }
+        position: { type: string, enum: [bottom, middle, top] }
+        title: { type: string, maxLength: 120, description: "имя готового файла без расширения" }
+    VideoMontageRequest:
+      type: object
+      properties:
+        scene_file_ids:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: {type: string, format: uuid}
+          description: Номера видеофайлов (MP4 или WebM) хранилища владельца ключа в порядке показа.
+        voice_file_id:
+          type: string
+          format: uuid
+          description: Аудиофайл озвучки из того же хранилища.
+        subtitles_srt:
+          type: string
+          minLength: 1
+          maxLength: 65536
+          description: Текст SRT с таймкодами, до 64 КиБ в UTF-8. Добавляется отдельной дорожкой mov_text.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Имя готового файла.
+      required: [scene_file_ids]
+      additionalProperties: false
+      example: {"scene_file_ids": ["3fa85f64-5717-4562-b3fc-2c963f66afa6", "7c9e6679-7425-40de-944b-e07fc1f90ae7"], "title": "Выпуск 1"}
+    video_analysis:
+      allOf:
+        - $ref: "#/components/schemas/MediaFileRequest"
+      example: {"model":"<public_api_id>","file_id":"3fa85f64-5717-4562-b3fc-2c963f66afa6"}
+    moderation:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model":"<public_api_id>","input":"Текст для проверки"}
+    search:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model":"<public_api_id>","input":"Что такое эмбеддинги?"}
+    three_d:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model": "<public_api_id>", "prompt": "Деревянный стул в скандинавском стиле"}
+    music:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model": "<public_api_id>", "prompt": "Спокойный джаз для подкаста"}
+    audio_generation:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model": "<public_api_id>", "prompt": "Шум дождя за окном"}
+    audio_processing:
+      allOf:
+        - $ref: "#/components/schemas/MediaFileRequest"
+      example: {"model": "<public_api_id>", "file_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6"}
+    audio_analysis:
+      allOf:
+        - $ref: "#/components/schemas/MediaFileRequest"
+      example: {"model": "<public_api_id>", "file_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6"}
+    voice_clone:
+      allOf:
+        - $ref: "#/components/schemas/MediaFileRequest"
+      example: {"model": "<public_api_id>", "file_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6"}
+    lyrics:
+      allOf:
+        - $ref: "#/components/schemas/MediaRequest"
+      example: {"model": "<public_api_id>", "prompt": "Песня о первом снеге"}
+    RerankRequest:
+      type: object
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Публичный ID модели ранжирования из каталога.
+        query:
+          type: string
+          description: Запрос; не пустой, до 16 КиБ.
+        documents:
+          type: array
+          items:
+            type: string
+            description: Документ; не пустой, до 64 КиБ.
+          minItems: 1
+          maxItems: 1000
+        top_n:
+          type: integer
+          minimum: 1
+          description: Сколько лучших документов вернуть; не больше числа документов. По умолчанию — все.
+        return_documents:
+          type: boolean
+          default: false
+          description: Вернуть текст документа в каждом элементе results.
+        max_cost_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Максимальная разрешённая оценка резерва в микрорублях. Если оценка выше, запрос отклоняется
+            с 409 quote_exceeds_limit до резервирования.
+      required:
+        - model
+        - query
+        - documents
+      additionalProperties: false
+      example:
+        model: <public_api_id>
+        query: Как вернуть деньги за заказ?
+        documents:
+          - Условия возврата средств.
+          - Расписание работы офиса.
+        top_n: 1
+    Rerank:
+      type: object
+      properties:
+        id:
+          type: string
+        model:
+          type: string
+        results:
+          type: array
+          description: Документы от самого релевантного к менее релевантным.
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+                minimum: 0
+                description: Позиция документа в исходном массиве documents.
+              relevance_score:
+                type: number
+              document:
+                type: string
+                description: Текст документа; только при return_documents:true.
+            required:
+              - index
+              - relevance_score
+            additionalProperties: false
+        usage:
+          type: object
+          additionalProperties: true
+        billing:
+          $ref: "#/components/schemas/Billing"
+        replay:
+          type: boolean
+      required:
+        - id
+        - model
+        - results
+      additionalProperties: true
+    JinaSearchRequest:
+      type: object
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: jina/jina-search.
+        q:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Поисковый запрос.
+        num:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+          description: Сколько результатов вернуть.
+        gl:
+          type: string
+          description: Страна поиска, например RU.
+        hl:
+          type: string
+          description: Язык интерфейса поиска, например ru.
+        site:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+          description: Искать только на этих доменах.
+        respond_with:
+          type: string
+          enum: [markdown, html, text]
+          description: Формат текста страниц; по умолчанию markdown.
+        retain_images:
+          type: string
+          enum: [all, none, alt]
+          description: none убирает картинки из текста и экономит токены.
+        no_cache:
+          type: boolean
+          description: Не брать страницы из кэша.
+        max_cost_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Максимальная разрешённая оценка резерва в микрорублях. Если оценка выше, запрос отклоняется
+            с 409 quote_exceeds_limit до резервирования.
+      required:
+        - model
+        - q
+      additionalProperties: false
+      example:
+        model: jina/jina-search
+        q: курс доллара на сегодня
+        num: 3
+        retain_images: none
+    JinaReaderRequest:
+      type: object
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: jina/jina-reader.
+        url:
+          type: string
+          maxLength: 2048
+          description: Публичный адрес страницы http или https.
+        respond_with:
+          type: string
+          enum: [markdown, html, text]
+          description: Формат текста; по умолчанию markdown.
+        retain_images:
+          type: string
+          enum: [all, none, alt]
+        retain_links:
+          type: string
+          enum: [all, none, text]
+        target_selector:
+          type: string
+          maxLength: 512
+          description: CSS-селектор части страницы, которую нужно вернуть (печатные символы ASCII).
+        remove_selector:
+          type: string
+          maxLength: 512
+          description: CSS-селектор элементов, которые нужно убрать (печатные символы ASCII).
+        engine:
+          type: string
+          enum: [browser, direct, cf-browser-rendering]
+          description: browser выполняет JavaScript страницы.
+        timeout:
+          type: integer
+          minimum: 1
+          maximum: 180
+          description: Сколько секунд ждать страницу.
+        no_cache:
+          type: boolean
+          description: Не брать страницу из кэша.
+        max_cost_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Максимальная разрешённая оценка резерва в микрорублях. Если оценка выше, запрос отклоняется
+            с 409 quote_exceeds_limit до резервирования.
+      required:
+        - model
+        - url
+      additionalProperties: false
+      example:
+        model: jina/jina-reader
+        url: https://example.com/article
+        retain_images: none
+    JinaPage:
+      type: object
+      description: Страница из интернета (внешние данные). Текстовые поля страницы и её токены.
+      properties:
+        title:
+          type: string
+        url:
+          type: string
+        description:
+          type: string
+        content:
+          type: string
+          description: Текст страницы в выбранном формате.
+        usage:
+          type: object
+          properties:
+            tokens:
+              type: integer
+              minimum: 0
+          required:
+            - tokens
+      required:
+        - usage
+      additionalProperties:
+        type: string
+    JinaSearch:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Номер запроса (как в заголовке x-request-id).
+        object:
+          type: string
+          enum: [search.results]
+        model:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/JinaPage"
+        usage:
+          type: object
+          properties:
+            tokens:
+              type: integer
+              description: Оплаченные токены; не меньше 10 000.
+            cost_microrub:
+              type:
+                - integer
+                - "null"
+        billing:
+          $ref: "#/components/schemas/Billing"
+        replay:
+          type: boolean
+      required:
+        - id
+        - model
+        - data
+      additionalProperties: true
+    JinaReader:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Номер запроса (как в заголовке x-request-id).
+        object:
+          type: string
+          enum: [reader.page]
+        model:
+          type: string
+        data:
+          $ref: "#/components/schemas/JinaPage"
+        usage:
+          type: object
+          properties:
+            tokens:
+              type: integer
+              description: Оплаченные токены страницы.
+            cost_microrub:
+              type:
+                - integer
+                - "null"
+        billing:
+          $ref: "#/components/schemas/Billing"
+        replay:
+          type: boolean
+      required:
+        - id
+        - model
+        - data
+      additionalProperties: true
+    AgentRunRequest:
+      type: object
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+          description: ID опубликованного агента из GET /v1/agents.
+        content:
+          type: string
+          minLength: 1
+          maxLength: 32000
+          description: Задание агенту; пробелы по краям обрезаются.
+        max_cost_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Предел стоимости запуска в микрорублях.
+      required:
+        - agent_id
+        - content
+        - max_cost_microrub
+      additionalProperties: false
+    AgentRun:
+      type: object
+      properties:
+        runId:
+          type: string
+          format: uuid
+        state:
+          $ref: "#/components/schemas/AgentRunStatus"
+        done:
+          const: false
+        resultUrl:
+          type: string
+          description: Относительный адрес для чтения результата.
+        replay:
+          type: boolean
+        conversationId:
+          type: string
+          format: uuid
+      required:
+        - runId
+        - state
+        - done
+        - resultUrl
+      additionalProperties: true
+    AgentRunStatus:
+      type: string
+      enum:
+        - QUEUED
+        - RUNNING
+        - WAITING_FOR_TOOL
+        - WAITING_FOR_APPROVAL
+        - WAITING_FOR_SUBAGENT
+        - PAUSED
+        - RETRY_SCHEDULED
+        - NEEDS_RECONCILIATION
+        - SUCCEEDED
+        - FAILED
+        - CANCELLED
+        - TIMED_OUT
+    AgentRunState:
+      type: object
+      properties:
+        runId:
+          type: string
+          format: uuid
+        state:
+          $ref: "#/components/schemas/AgentRunStatus"
+        done:
+          type: boolean
+          description: true для SUCCEEDED, FAILED, CANCELLED и TIMED_OUT.
+        operationKey:
+          type: string
+        output:
+          description: Результат агента; только при done:true.
+        errorCode:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - runId
+        - state
+        - done
+      additionalProperties: false
+    QuoteRequest:
+      type: object
+      description: Та же проверка входных данных, что при запуске операции; operation обязателен. Не создаёт резерв и не отправляет платный запрос.
+      allOf:
+        - $ref: "#/components/schemas/MediaInput"
+        - if:
+            properties:
+              operation:
+                enum: [image_editing, speech_to_text, audio_processing, audio_analysis, voice_clone, ocr, image_analysis, video_analysis]
+          then:
+            anyOf:
+              - required: [file_id]
+              - required: [file_ids]
+        - if:
+            properties:
+              operation:
+                const: speech_to_text
+          then:
+            properties:
+              file_ids:
+                maxItems: 1
+      properties:
+        operation:
+          $ref: "#/components/schemas/MediaOperation"
+      required: [operation]
+      unevaluatedProperties: false
+      example: {"operation":"ocr","model":"<public_api_id>","file_id":"3fa85f64-5717-4562-b3fc-2c963f66afa6"}
+    Quote:
+      type: object
+      properties:
+        model:
+          type: string
+        operation:
+          $ref: "#/components/schemas/MediaOperation"
+        currency:
+          const: RUB
+        unit:
+          const: request
+          description: Итоговая оценка всего задания. Это не заменяет unit и quantity опубликованного тарифа каталога.
+        estimated_cost_microrub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        expires_at:
+          type: string
+          format: date-time
+        reservation_created:
+          const: false
+      required:
+        - model
+        - operation
+        - currency
+        - unit
+        - estimated_cost_microrub
+        - expires_at
+        - reservation_created
+      additionalProperties: false
+    Balance:
+      type: object
+      properties:
+        currency:
+          const: RUB
+        unit:
+          const: microrub
+        availableMicrorub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        reservedMicrorub:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+        - currency
+        - unit
+        - availableMicrorub
+        - reservedMicrorub
+      additionalProperties: false
+    Usage:
+      type: object
+      properties:
+        days:
+          type: integer
+          minimum: 1
+          maximum: 90
+        requests:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        spent:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        currency:
+          const: RUB
+        unit:
+          const: microrub
+        billing_timezone:
+          type: string
+        as_of:
+          type: string
+          format: date-time
+        period:
+          type: object
+          properties:
+            from:
+              type: string
+              format: date-time
+            to:
+              type: string
+              format: date-time
+          required:
+            - from
+            - to
+          additionalProperties: false
+      required:
+        - days
+        - requests
+        - spent
+        - currency
+        - unit
+        - billing_timezone
+        - as_of
+        - period
+      additionalProperties: false

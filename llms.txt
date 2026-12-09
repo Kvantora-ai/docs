@@ -1,0 +1,121 @@
+# Документация Kvantora.ai (Квантора)
+
+> API нейросетей, автоматизация бизнес-процессов в Kvantora Flow и MCP. Каждый метод связан с публичным OpenAPI.
+
+## Модели и API
+
+- [Документация Kvantora](https://raw.githubusercontent.com/Kvantora-ai/docs/main/index.mdx): Модели ИИ через один API, общий рублёвый баланс, сценарии Kvantora Flow и агенты.
+- [API нейросетей Kvantora](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/introduction.mdx): Подключите API языковых моделей Кванторы. Каталог, один API-ключ и оплата вызовов в рублях.
+- [Быстрый старт API нейросетей](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/quickstart.mdx): Получите API-ключ, выберите модель, оцените стоимость и отправьте запрос на Python, JavaScript или cURL.
+- [Аутентификация](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/authentication.mdx): Bearer API-ключ и права операций.
+- [API-ключи для нейросетей](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/api-keys.mdx): Создайте ключ Kvantora для доступа к моделям, настройте права и дневной бюджет.
+- [Роли и права команды](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/team-roles.mdx): Встроенные роли, свои роли с набором прав и то, как права проверяются.
+- [Каталог нейросетей и API ID моделей](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/models.mdx): Модели ИИ, форматы входа и выхода, публичные ID, цены в рублях и доступность операций.
+- [API Kvantora: руководство](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/api.mdx): Ключ, публичный ID модели, первый запрос, ответы, медиа, расходы и безопасные повторы.
+- [Матрица совместимости](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/compatibility.mdx): Поддерживаемые параметры, форматы и границы совместимости API.
+- [Текст, функции и JSON](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/chat.mdx): Поддерживаемый chat completions и клиент OpenAI.
+- [Responses](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/responses.mdx): Stateless текст через совместимый Responses endpoint.
+- [Messages](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/messages.mdx): Stateless текст через клиент Anthropic.
+- [Векторизация](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/embeddings.mdx): Получить embeddings через тот же ключ и бюджет.
+- [Потоковый ответ](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/streaming.mdx): SSE, завершение и разрыв соединения.
+- [Поиск в интернете](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/web-search.mdx): Поиск страниц по запросу с полным текстом найденных страниц: POST /v1/jina/search.
+- [Чтение страниц](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/web-reader.mdx): Текст веб-страницы по её адресу, в markdown, HTML или простом тексте: POST /v1/jina/reader.
+- [Изображения](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/images.mdx): Генерация и редактирование через асинхронные задания.
+- [Видео](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/video.mdx): Создать видео, дождаться задания и получить приватный файл.
+- [Озвучивание и транскрипция](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/audio.mdx): Синтез речи с выбором голоса, музыка, звуковые эффекты, смена голоса, очистка звука и транскрипция через приватные задания.
+- [Задания и повторы](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/jobs.mdx): Статус, отмена, восстановление и списание.
+- [Приватные файлы](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/files.mdx): Загрузка, антивирусная проверка, квота и срок хранения.
+- [Баланс и стоимость](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/billing.mdx): Бюджет в рублях, показ расходов и подтверждённое списание.
+- [Дневной бюджет ключа](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/daily-budgets.mdx): Общий лимит текста, медиа и MCP.
+- [Лимиты и доступность](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/rate-limits.mdx): Лимит запросов в минуту, ответ 429 и заголовки, дневной бюджет и временная недоступность.
+- [Ошибки и безопасные повторы](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/errors.mdx): Как не создать второй платный запрос после сетевой ошибки.
+- [Подключение Kvantora к MCP-клиентам](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/mcp.mdx): Streamable HTTP, ключи и права инструментов для моделей, сценариев и агентов.
+- [События медиа](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/webhooks.mdx): Как узнавать о готовности задания без клиентского webhook.
+- [Файлы и приватность](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/privacy.mdx): Что хранится и кто получает доступ.
+- [Интеграции](https://raw.githubusercontent.com/Kvantora-ai/docs/main/guides/integrations.mdx): Подключить приложение, Studio или автоматизацию к одному API.
+
+## Автоматизации
+
+- [Автоматизация бизнес-процессов с Kvantora Flow](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/index.mdx): Соберите сценарий, подключите сервисы и модели. Руководство по автоматизации с помощью ИИ.
+- [Первый сценарий](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/first.mdx): Получите текст от модели и проверьте результат в истории запуска.
+- [Триггеры, расписание и webhook](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/triggers.mdx): Выберите событие запуска и получите входные данные сценария.
+- [Данные между шагами](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/data.mdx): Передайте нужное поле в следующий шаг и сохраните его тип.
+- [Подключения](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/connections.mdx): Выберите аккаунт интеграции и подключите модели Kvantora.
+- [Ветвления и циклы](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/branches.mdx): Выберите путь по условию и обработайте список элементов.
+- [Текст и медиа в сценарии](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/models.mdx): Настройте действие Kvantora и используйте результат модели.
+- [Публикация и версии](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/publish.mdx): Проверьте черновик и примените изменения к работающему сценарию.
+- [История и диагностика](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/history.mdx): Найдите проблемный шаг по его фактическому входу и выходу.
+- [Безопасные повторы](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/retry.mdx): Разберите исход первого запуска перед повторной отправкой.
+- [Тарифы и кредиты](https://raw.githubusercontent.com/Kvantora-ai/docs/main/flow/agents-plans.mdx): Что входит в тарифы автоматизаций, как расходуются кредиты и что происходит, когда они заканчиваются.
+- [Агенты](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/index.mdx): Опишите задачу — ИИ напишет инструкции. Дайте агенту инструменты, проверьте его в чате и опубликуйте.
+- [Чат с Помощником](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/assistant-chat.mdx): Как поручать задачи Помощнику: уровни моделей и цены, поиск и чтение страниц, вложения и сроки хранения, память, личные инструкции и подтверждения.
+- [Агенты: первый запуск](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/overview-quickstart.mdx): Создайте агента описанием задачи, дайте ему действия и проверьте результат.
+- [Настройка агента и публикация](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/editor-versions.mdx): Сохраните настройки, проверьте текущий черновик и опубликуйте рабочую версию агента.
+- [Пять шаблонов ИИ-сотрудников](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/templates-generator.mdx): Выберите рабочий процесс и назначьте свои сценарии, действия и подключения.
+- [Чат и проверка черновика](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/chat-traces-retry.mdx): Различайте разговор с опубликованным агентом и проверку новых настроек; сохраняйте контроль над запуском.
+- [Интеграции и агенты-помощники](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/tools-flow-mcp-subagents.mdx): Подключите действия сервисов, сценарии Flow и своих агентов для совместной работы.
+- [Подтверждения и автоматическая работа](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/approvals.mdx): Выберите согласование действий в кабинете или Telegram либо разрешите автоматическую работу.
+- [Память, знания и файлы агентов](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/memory-knowledge.mdx): Отдельное хранение до двух лет, коллекции знаний и правила очистки при неактивности.
+- [Уведомления, Telegram и расписания](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/schedules-webhooks-channels.mdx): Выберите, куда получать результаты и запросы на подтверждение, и подключите своего Telegram-бота.
+- [Оценка качества и аналитика](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/evaluations-analytics.mdx): Сохраните проверочные примеры, запустите оценку опубликованной версии и прочитайте показатели.
+- [Организация, архив и лимиты](https://raw.githubusercontent.com/Kvantora-ai/docs/main/agents/organization-admin.mdx): Управляйте агентами организации, архивируйте безопасно и учитывайте лимиты плана.
+
+## Справочник API
+
+- [Справочник API](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/introduction.mdx): Все методы API Kvantora: адрес, авторизация, параметры, тела запросов и ответы.
+- [GET /v1/models — Единый каталог моделей](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/models/list.mdx): Прочитайте каталог нейросетей Kvantora с фильтрами по операции, разработчику и формату. Ответ содержит публичные ID и доступность.
+- [POST /v1/chat/quote — Оценка резерва текстового запроса](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/chat/quote.mdx): Оценка резерва текстового запроса. Право text.
+- [POST /v1/chat/completions — Текст, функции и JSON](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/chat/completions.mdx): Отправьте сообщения в OpenAI-совместимый Chat Completions. Схема запроса, потоковые ответы, JSON и инструменты.
+- [POST /v1/responses — Responses: stateless текст](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/responses/create.mdx): Получите текст через OpenAI-совместимый Responses API. Поддерживаемые поля, cURL и коды ответа.
+- [POST /v1/messages — Messages: stateless текст](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/messages/create.mdx): Получите текст через Messages API в совместимом формате Anthropic. Параметры, cURL и коды ответа.
+- [POST /v1/embeddings — Векторизация текста](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/embeddings/create.mdx): Преобразуйте текст в векторы для поиска и обработки документов. Поля входа, пример cURL и формат ответа.
+- [POST /v1/rerank — Ранжирование документов](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/rerank/create.mdx): Ранжирование документов. Требуемое право: text.
+- [POST /v1/jina/search — Поиск в интернете](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/jina/search.mdx): Поиск в интернете. Требуемое право: text.
+- [POST /v1/jina/reader — Чтение страницы](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/jina/reader.mdx): Чтение страницы. Требуемое право: text.
+- [POST /v1/quotes — Рассчитать стоимость медиа](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/media/quote.mdx): Рассчитать стоимость медиа. Требуемое право: право выбранной операции.
+- [POST /v1/images/generations — Создать задание: image_generation](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/images/generations.mdx): Создайте изображение по описанию. Поля задания, ключ идемпотентности и асинхронный HTTP 202.
+- [POST /v1/images/edits — Создать задание: image_editing](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/images/edits.mdx): Создать задание: image_editing. Требуемое право: images.
+- [POST /v1/images/analysis — Проанализировать изображения](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/images/analysis.mdx): Проанализировать изображения. Требуемое право: images.
+- [POST /v1/videos — Создать задание: video_generation](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/videos/create.mdx): Создать задание: video_generation. Требуемое право: video.
+- [POST /v1/videos/analysis — Проанализировать видео](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/videos/analysis.mdx): Проанализировать видео. Требуемое право: video.
+- [POST /v1/videos/ffmpeg — Обработать видео или аудио (FFmpeg)](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/videos/ffmpeg.mdx): Обработать видео или аудио (FFmpeg). Требуемое право: files:write (для media_probe — files:read).
+- [POST /v1/videos/montages — Собрать ролик](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/videos/montages.mdx): Собрать ролик. Требуемое право: video или files:write.
+- [POST /v1/3d/generations — Создать 3D-модель](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/three-d/generations.mdx): Создать 3D-модель. Требуемое право: three_d.
+- [POST /v1/audio/speech — Создать задание: text_to_speech](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/audio/speech.mdx): Озвучьте текст с помощью модели синтеза речи. Параметры задания и коды ответа.
+- [POST /v1/audio/transcriptions — Создать задание: speech_to_text](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/audio/transcriptions.mdx): Создать задание: speech_to_text. Требуемое право: audio.
+- [POST /v1/audio/music — Создать музыку](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/audio/music.mdx): Создать музыку. Требуемое право: audio.
+- [POST /v1/audio/generations — Сгенерировать звук](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/audio/generations.mdx): Сгенерировать звук. Требуемое право: audio.
+- [POST /v1/audio/processing — Обработать аудио](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/audio/processing.mdx): Обработать аудио. Требуемое право: audio.
+- [POST /v1/audio/analysis — Проанализировать аудио](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/audio/analysis.mdx): Проанализировать аудио. Требуемое право: audio.
+- [POST /v1/audio/voices — Создать голос по образцу](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/audio/voices.mdx): Создать голос по образцу. Требуемое право: audio.
+- [POST /v1/audio/lyrics — Написать текст песни](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/audio/lyrics.mdx): Написать текст песни. Требуемое право: audio.
+- [POST /v1/ocr — Распознать текст в изображении или PDF](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/ocr/create.mdx): Распознать текст в изображении или PDF. Требуемое право: text.
+- [POST /v1/translations — Перевести текст или документ](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/translations/create.mdx): Перевести текст или документ. Требуемое право: text.
+- [POST /v1/text/analysis — Проанализировать текст](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/text/analysis.mdx): Проанализировать текст. Требуемое право: text.
+- [POST /v1/moderations — Проверить содержание текста](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/moderations/create.mdx): Проверить содержание текста. Требуемое право: text.
+- [POST /v1/search — Выполнить поиск](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/search/create.mdx): Выполнить поиск. Требуемое право: text.
+- [GET /v1/jobs — Список своих заданий](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/jobs/list.mdx): Список своих заданий. Требуемое право: jobs:read
+- [GET /v1/jobs/{id} — Проверить задание](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/jobs/get.mdx): Проверить задание. Требуемое право: jobs:read
+- [POST /v1/jobs/{id}/cancel — Отменить до отправки](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/jobs/cancel.mdx): Отменить до отправки. Право jobs:read.
+- [GET /v1/agents — Агенты, доступные сценарию](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/agents/list.mdx): Агенты, доступные сценарию. Требуемое право: text.
+- [POST /v1/agent-runs — Запустить агента из сценария](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/agents/run.mdx): Запустите агента из сценария Kvantora Flow с контекстом запуска и стабильным ключом идемпотентности.
+- [GET /v1/agent-runs/{runId} — Состояние запуска агента](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/agents/run-status.mdx): Состояние запуска агента. Требуемое право: text.
+- [GET /v1/balance — Доступный и зарезервированный баланс](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/billing/balance.mdx): Доступный и зарезервированный баланс. Требуемое право: balance:read
+- [GET /v1/usage — Подтверждённые расходы проекта](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/billing/usage.mdx): Подтверждённые расходы проекта. Требуемое право: usage:read
+- [GET /v1/files — Файлы владельца ключа](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/files/list.mdx): Файлы владельца ключа. Требуемое право: files:read.
+- [POST /v1/files — Создать приватную загрузку](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/files/upload.mdx): Создать приватную загрузку. Требуемое право: files:write.
+- [GET /v1/files/quota — Объём хранилища](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/files/quota.mdx): Объём хранилища. Требуемое право: files:read
+- [POST /v1/files/{id}/complete — Проверить загруженный файл](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/files/complete.mdx): Проверить загруженный файл. Право files:write.
+- [GET /v1/files/{id}/download — Получить ссылку на скачивание](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/files/download.mdx): Получить ссылку на скачивание. Требуемое право: files:read.
+- [GET /v1/files/{id}/content — Прочитать проверенный файл](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/files/content.mdx): Прочитать проверенный файл. Право files:read.
+- [DELETE /v1/files/{id} — Удалить свой файл](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/files/delete.mdx): Удалить свой файл. Право files:write.
+- [POST /v1/files/{id}/keep — Сохранить файл навсегда](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/files/keep.mdx): Сохранить файл навсегда. Требуемое право: files:write.
+- [POST /mcp — MCP Streamable HTTP](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/mcp/connect.mdx): Подключите MCP-клиент через Streamable HTTP. Адрес подключения, права ключа, методы и ответы.
+- [GET /mcp/status — Статус MCP](https://raw.githubusercontent.com/Kvantora-ai/docs/main/api-reference/mcp/status.mdx): Статус MCP. Требуемое право: mcp:read / mcp:invoke / scoped MCP token
+
+## Схема и примеры
+
+- [OpenAPI](https://raw.githubusercontent.com/Kvantora-ai/docs/main/openapi.yaml): точный снимок публичной схемы.
+- [Официальная документация](https://docs.kvantora.ai/): канонические страницы.
+- [Примеры Node.js и Python](https://raw.githubusercontent.com/Kvantora-ai/docs/main/examples/README.md): подготовка, оценка и запрос.
+- [Контекст для ИИ-агентов](https://raw.githubusercontent.com/Kvantora-ai/docs/main/AGENTS.md): выбор источника и проверка запроса.

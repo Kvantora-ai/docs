@@ -1,0 +1,262 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Kvantora.ai (Квантора)",
+  "colors": {
+    "primary": "#5146E5"
+  },
+  "api": {
+    "openapi": "openapi.yaml"
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Модели и API",
+        "groups": [
+          {
+            "group": "Начало работы",
+            "pages": [
+              "index",
+              "guides/introduction",
+              "guides/quickstart",
+              "guides/authentication",
+              "guides/api-keys",
+              "guides/team-roles",
+              "guides/models",
+              "guides/api",
+              "guides/compatibility",
+              "guides/chat",
+              "guides/responses",
+              "guides/messages",
+              "guides/embeddings",
+              "guides/streaming",
+              "guides/web-search",
+              "guides/web-reader",
+              "guides/images",
+              "guides/video",
+              "guides/audio",
+              "guides/jobs",
+              "guides/files",
+              "guides/billing",
+              "guides/daily-budgets",
+              "guides/rate-limits",
+              "guides/errors",
+              "guides/mcp",
+              "guides/webhooks",
+              "guides/privacy",
+              "guides/integrations"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Автоматизации",
+        "groups": [
+          {
+            "group": "Kvantora Flow",
+            "pages": [
+              "flow/index",
+              "flow/first",
+              "flow/triggers",
+              "flow/data",
+              "flow/connections",
+              "flow/branches",
+              "flow/models",
+              "flow/publish",
+              "flow/history",
+              "flow/retry",
+              "flow/agents-plans"
+            ]
+          },
+          {
+            "group": "ИИ-агенты",
+            "pages": [
+              "agents/index",
+              "agents/assistant-chat",
+              "agents/overview-quickstart",
+              "agents/editor-versions",
+              "agents/templates-generator",
+              "agents/chat-traces-retry",
+              "agents/tools-flow-mcp-subagents",
+              "agents/approvals",
+              "agents/memory-knowledge",
+              "agents/schedules-webhooks-channels",
+              "agents/evaluations-analytics",
+              "agents/organization-admin"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Справочник API",
+        "groups": [
+          {
+            "group": "Обзор",
+            "pages": [
+              "api-reference/introduction"
+            ]
+          },
+          {
+            "group": "Каталог",
+            "pages": [
+              "api-reference/models/list"
+            ]
+          },
+          {
+            "group": "Чат и инструменты",
+            "pages": [
+              "api-reference/chat/quote",
+              "api-reference/chat/completions"
+            ]
+          },
+          {
+            "group": "Responses",
+            "pages": [
+              "api-reference/responses/create"
+            ]
+          },
+          {
+            "group": "Messages",
+            "pages": [
+              "api-reference/messages/create"
+            ]
+          },
+          {
+            "group": "Векторизация",
+            "pages": [
+              "api-reference/embeddings/create"
+            ]
+          },
+          {
+            "group": "Ранжирование",
+            "pages": [
+              "api-reference/rerank/create"
+            ]
+          },
+          {
+            "group": "Веб-поиск",
+            "pages": [
+              "api-reference/jina/search",
+              "api-reference/jina/reader"
+            ]
+          },
+          {
+            "group": "Медиа и оценка",
+            "pages": [
+              "api-reference/media/quote"
+            ]
+          },
+          {
+            "group": "Изображения",
+            "pages": [
+              "api-reference/images/generations",
+              "api-reference/images/edits",
+              "api-reference/images/analysis"
+            ]
+          },
+          {
+            "group": "Видео",
+            "pages": [
+              "api-reference/videos/create",
+              "api-reference/videos/analysis",
+              "api-reference/videos/ffmpeg",
+              "api-reference/videos/montages"
+            ]
+          },
+          {
+            "group": "3D",
+            "pages": [
+              "api-reference/three-d/generations"
+            ]
+          },
+          {
+            "group": "Аудио",
+            "pages": [
+              "api-reference/audio/speech",
+              "api-reference/audio/transcriptions",
+              "api-reference/audio/music",
+              "api-reference/audio/generations",
+              "api-reference/audio/processing",
+              "api-reference/audio/analysis",
+              "api-reference/audio/voices",
+              "api-reference/audio/lyrics"
+            ]
+          },
+          {
+            "group": "OCR",
+            "pages": [
+              "api-reference/ocr/create"
+            ]
+          },
+          {
+            "group": "Перевод",
+            "pages": [
+              "api-reference/translations/create"
+            ]
+          },
+          {
+            "group": "Анализ текста",
+            "pages": [
+              "api-reference/text/analysis"
+            ]
+          },
+          {
+            "group": "Модерация",
+            "pages": [
+              "api-reference/moderations/create"
+            ]
+          },
+          {
+            "group": "Поиск",
+            "pages": [
+              "api-reference/search/create"
+            ]
+          },
+          {
+            "group": "Задания и статусы",
+            "pages": [
+              "api-reference/jobs/list",
+              "api-reference/jobs/get",
+              "api-reference/jobs/cancel"
+            ]
+          },
+          {
+            "group": "Запуск агента из Flow",
+            "pages": [
+              "api-reference/agents/list",
+              "api-reference/agents/run",
+              "api-reference/agents/run-status"
+            ]
+          },
+          {
+            "group": "Баланс и расходы",
+            "pages": [
+              "api-reference/billing/balance",
+              "api-reference/billing/usage"
+            ]
+          },
+          {
+            "group": "Файлы и хранилище",
+            "pages": [
+              "api-reference/files/list",
+              "api-reference/files/upload",
+              "api-reference/files/quota",
+              "api-reference/files/complete",
+              "api-reference/files/download",
+              "api-reference/files/content",
+              "api-reference/files/delete",
+              "api-reference/files/keep"
+            ]
+          },
+          {
+            "group": "MCP",
+            "pages": [
+              "api-reference/mcp/connect",
+              "api-reference/mcp/status"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
