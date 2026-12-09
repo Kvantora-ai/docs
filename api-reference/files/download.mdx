@@ -1,0 +1,43 @@
+---
+title: GET /v1/files/{id}/download — Получить ссылку на скачивание
+description: "Получить ссылку на скачивание. Требуемое право: files:read."
+icon: folder
+canonical: https://docs.kvantora.ai/api-reference/download-file
+openapi: GET /v1/files/{id}/download
+---
+
+`GET https://api.kvantora.ai/v1/files/{id}/download`
+
+Требуемое право: files:read. Ссылка живёт expires_in секунд (по умолчанию 300, от 300 до 3600), но не дольше оставшегося срока хранения файла. Чужой файл — 404.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | path · `string` | Да | — |
+| `expires_in` | query · `integer` | Нет | Срок ссылки в секундах, например 3600 для внешнего монтажа. |
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/files/<id>/download" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `url` | `string` | Да | — |
+| `expiresAt` | `string` | Да | — |
+| `file` | `object` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/download-file)

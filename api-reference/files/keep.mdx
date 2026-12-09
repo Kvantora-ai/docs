@@ -1,0 +1,47 @@
+---
+title: POST /v1/files/{id}/keep — Сохранить файл навсегда
+description: "Сохранить файл навсегда. Требуемое право: files:write."
+icon: folder
+canonical: https://docs.kvantora.ai/api-reference/keep-file
+openapi: POST /v1/files/{id}/keep
+---
+
+`POST https://api.kvantora.ai/v1/files/{id}/keep`
+
+Требуемое право: files:write. Временный файл (результат задания, загрузка) переходит в постоянное хранение без копирования и скачивания. Повтор для постоянного файла возвращает его как есть. Файл памяти агента — invalid_retention_class, файл прежнего хранилища — legacy_storage_object (скачайте и загрузите заново), истёкший — 410.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | path · `string` | Да | — |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/files/<id>/keep" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Файл хранится постоянно
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `name` | `string` | Да | — |
+| `mimeType` | `string` | Да | — |
+| `sizeBytes` | `integer` | Да | — |
+| `status` | `"quarantined" / "scanning" / "ready" / "rejected" / "expired" / "processing" / "failed"` | Да | — |
+| `retentionClass` | `"studio" / "permanent" / "agent_memory"` | Нет | studio — временный файл (7 дней), permanent — постоянный, agent_memory — память агента. |
+| `retentionUntil` | `string` | Да | — |
+| `createdAt` | `string` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/keep-file)

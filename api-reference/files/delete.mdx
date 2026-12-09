@@ -1,0 +1,41 @@
+---
+title: DELETE /v1/files/{id} — Удалить свой файл
+description: Удалить свой файл. Право files:write.
+icon: folder
+canonical: https://docs.kvantora.ai/api-reference/delete-file
+openapi: DELETE /v1/files/{id}
+---
+
+`DELETE https://api.kvantora.ai/v1/files/{id}`
+
+Право files:write. Квота освобождается после удаления объектов и истечения выданного разрешения PUT. Повтор безопасен.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | path · `string` | Да | — |
+
+## Пример запроса
+
+```bash
+curl --request DELETE \
+  --url "https://api.kvantora.ai/v1/files/<id>" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Удаление сохранено
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `deleted` | `true` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/delete-file)

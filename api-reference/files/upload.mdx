@@ -1,0 +1,54 @@
+---
+title: POST /v1/files — Создать приватную загрузку
+description: "Создать приватную загрузку. Требуемое право: files:write."
+icon: folder
+canonical: https://docs.kvantora.ai/api-reference/begin-upload
+openapi: POST /v1/files
+---
+
+`POST https://api.kvantora.ai/v1/files`
+
+Требуемое право: files:write. Квота 10 000 000 000 байт на кабинет: у личного кабинета своя, участники организации делят её квоту. PUT по выданной ссылке с точными заголовками; затем complete. Ссылка действует 300 секунд. storage=temporary (по умолчанию) хранит файл 7 дней, storage=permanent — пока его не удалят. До успешной проверки MIME/размера/SHA-256/AV скачивание запрещено.
+
+## Поля тела запроса
+
+Формат `application/json`.
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `filename` | `string` | Да | — |
+| `mime_type` | `string` | Да | — |
+| `size_bytes` | `integer` | Да | — |
+| `sha256` | `string` | Да | — |
+| `storage` | `"temporary" / "permanent"` | Нет | temporary — 7 дней, permanent — пока файл не удалят. |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/files" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY" \
+  --header "Content-Type: application/json" \
+  --data '{
+  "filename": "photo.png",
+  "mime_type": "image/png",
+  "size_bytes": 1,
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}'
+```
+
+## Ответы
+
+- 201: Успешный ответ
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 201 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `file` | `object` | Да | — |
+| `upload` | `object` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/begin-upload)

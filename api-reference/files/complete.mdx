@@ -1,0 +1,47 @@
+---
+title: POST /v1/files/{id}/complete — Проверить загруженный файл
+description: Проверить загруженный файл. Право files:write.
+icon: folder
+canonical: https://docs.kvantora.ai/api-reference/complete-upload
+openapi: POST /v1/files/{id}/complete
+---
+
+`POST https://api.kvantora.ai/v1/files/{id}/complete`
+
+Право files:write. Fail-closed при недоступном антивирусе. Повтор безопасен, готовый объект нельзя перезаписать.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | path · `string` | Да | — |
+
+## Пример запроса
+
+```bash
+curl --request POST \
+  --url "https://api.kvantora.ai/v1/files/<id>/complete" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Файл готов
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | `string` | Да | — |
+| `name` | `string` | Да | — |
+| `mimeType` | `string` | Да | — |
+| `sizeBytes` | `integer` | Да | — |
+| `status` | `"quarantined" / "scanning" / "ready" / "rejected" / "expired" / "processing" / "failed"` | Да | — |
+| `retentionClass` | `"studio" / "permanent" / "agent_memory"` | Нет | studio — временный файл (7 дней), permanent — постоянный, agent_memory — память агента. |
+| `retentionUntil` | `string` | Да | — |
+| `createdAt` | `string` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/complete-upload)

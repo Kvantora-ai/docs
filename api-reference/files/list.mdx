@@ -1,0 +1,44 @@
+---
+title: GET /v1/files — Файлы владельца ключа
+description: "Файлы владельца ключа. Требуемое право: files:read."
+icon: folder
+canonical: https://docs.kvantora.ai/api-reference/list-files
+openapi: GET /v1/files
+---
+
+`GET https://api.kvantora.ai/v1/files`
+
+Требуемое право: files:read. Новые сначала; storage оставляет только постоянные или только временные файлы.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `storage` | query · `"temporary" / "permanent"` | Нет | — |
+| `limit` | query · `integer` | Нет | — |
+| `after` | query · `string` | Нет | — |
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/files" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `data` | `array<object>` | Да | — |
+| `summary` | `object` | Да | — |
+| `next_cursor` | `string / null` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/list-files)

@@ -1,0 +1,37 @@
+---
+title: GET /v1/files/quota — Объём хранилища
+description: "Объём хранилища. Требуемое право: files:read"
+icon: folder
+canonical: https://docs.kvantora.ai/api-reference/storage-quota
+openapi: GET /v1/files/quota
+---
+
+`GET https://api.kvantora.ai/v1/files/quota`
+
+Требуемое право: files:read
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/files/quota" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Успешный ответ
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+## Поля ответа
+
+### HTTP 200 · `application/json`
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `quotaBytes` | `10000000000` | Да | — |
+| `usedBytes` | `integer` | Да | — |
+| `reservedBytes` | `integer` | Да | — |
+| `fileCount` | `integer` | Да | — |
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/storage-quota)

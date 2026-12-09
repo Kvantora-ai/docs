@@ -1,0 +1,32 @@
+---
+title: GET /v1/files/{id}/content — Прочитать проверенный файл
+description: Прочитать проверенный файл. Право files:read.
+icon: folder
+canonical: https://docs.kvantora.ai/api-reference/read-file-bytes
+openapi: GET /v1/files/{id}/content
+---
+
+`GET https://api.kvantora.ai/v1/files/{id}/content`
+
+Право files:read. Только владелец. Content-Disposition: attachment, Cache-Control: private, no-store. До 50 МиБ.
+
+## Параметры URL и заголовки
+
+| Поле | Тип | Обязательное | Описание |
+| --- | --- | --- | --- |
+| `id` | path · `string` | Да | — |
+
+## Пример запроса
+
+```bash
+curl --request GET \
+  --url "https://api.kvantora.ai/v1/files/<id>/content" \
+  --header "Authorization: Bearer $KVANTORA_API_KEY"
+```
+
+## Ответы
+
+- 200: Байты файла
+- default: Ошибка проверки, прав, лимита или доступности. Код error.code; результат запроса при неизвестном исходе не следует считать отменённым.
+
+[Каноническая страница Кванторы](https://docs.kvantora.ai/api-reference/read-file-bytes)
